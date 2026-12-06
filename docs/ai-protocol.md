@@ -47,8 +47,8 @@ The cache is filled in two ways:
 ```json
 {
   "actions": [
-    {"id": "explain", "name": "Explain", "prompt": "", "context": ["selection", "page"]},
-    {"id": "summary", "name": "Summarise chapter", "context": ["page", "previous_pages", "toc"]}
+    {"id": "explain", "name": "Explain", "context": ["selection", "page"]},
+    {"id": "recap", "name": "Recap so far", "context": ["page", "previous_pages", "highlights", "toc"]}
   ]
 }
 ```
@@ -60,6 +60,9 @@ The cache is filled in two ways:
 | `prompt` | Optional text sent back as `prompt`. |
 | `context` | The context groups to send (below). Missing means `["selection", "page"]`; `[]` sends none. |
 
+Other fields are ignored, so a server may add its own (the example server adds `title` and
+`display` and keeps its prompts to itself).
+
 At most 24 server actions are kept.
 
 ### How device actions combine with server actions
@@ -68,7 +71,7 @@ Both kinds are listed; nothing is merged or overridden. A device action is sent 
 `action` = its name and `prompt` = the prompt typed on the web page, exactly as typed. The reader
 does not fill in placeholders: a prompt like `Explain {selected_text} simply` reaches the server
 as written, and the server substitutes what it wants from the request. The example server does
-this with Python's `str.format_map`.
+this by replacing each `{name}` with the matching request field.
 
 ## `POST <base>/run`
 

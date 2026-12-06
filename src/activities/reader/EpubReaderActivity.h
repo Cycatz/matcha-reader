@@ -703,6 +703,9 @@ class EpubReaderActivity final : public ReaderActivity {
   void openDictionaryWordSelect();
   // initialX/Y selects the word there; dragX/Y (a lookup handle's press) keeps following the finger.
   void startClipSelection(int initialX = -1, int initialY = -1, int dragX = -1, int dragY = -1);
+  // Set before startClipSelection(): what Confirm does with the selection on button devices.
+  // Taken by the next startClipSelection() call, which resets it to saving a clipping.
+  ClippingResult::Action nextClipAction_ = ClippingResult::Action::Clip;
   // Result of a word-lookup panel: a drag on its word handles opens clip selection there.
   void onLookupPanelResult(const ActivityResult& result);
   int clippingAtPoint(const Page& page, int x, int y) const;
@@ -722,7 +725,8 @@ class EpubReaderActivity final : public ReaderActivity {
   portMUX_TYPE tapLinesMux_ = portMUX_INITIALIZER_UNLOCKED;
   void recordTapLines(const Page& page, int fontId, int marginTop, int marginLeft);
   // Vertical pages: the same selection over character cells (ClipSelectionActivity, vertical form).
-  void startVerticalClipSelection(int initialX, int initialY, int dragX, int dragY);
+  void startVerticalClipSelection(int initialX, int initialY, int dragX, int dragY,
+                                  ClippingResult::Action confirmAction);
   int verticalClippingAtPoint(const VerticalPage& vpage, int x, int y) const;
   void drawVerticalClippingHighlights(const VerticalPage& vpage, int orientedMarginTop, int orientedMarginLeft) const;
   void openClippings();

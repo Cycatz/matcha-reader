@@ -38,6 +38,7 @@
 #include <iterator>
 #include <limits>
 #include <numeric>
+#include <utility>
 
 #include "../../util/BookmarkFile.h"
 #include "BookmarkEntry.h"
@@ -925,8 +926,9 @@ void EpubReaderActivity::onLookupPanelResult(const ActivityResult& result) {
 }
 
 void EpubReaderActivity::startClipSelection(const int initialX, const int initialY, const int dragX, const int dragY) {
+  const ClippingResult::Action confirmAction = std::exchange(nextClipAction_, ClippingResult::Action::Clip);
   if (verticalSection) {
-    startVerticalClipSelection(initialX, initialY, dragX, dragY);
+    startVerticalClipSelection(initialX, initialY, dragX, dragY, confirmAction);
     return;
   }
   if (!section || !epub || section->currentPage < 0 || section->currentPage >= section->pageCount) return;
@@ -989,6 +991,7 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
     return;
   }
   if (dragX >= 0) activity->continueDragFrom(dragX, dragY);
+  activity->setConfirmAction(confirmAction);
   startActivityForResult(std::move(activity), [this, spineIndex, pageNumber, pageCount, layoutSignature,
                                                bookTitle = std::move(bookTitle), author = std::move(author),
                                                chapterTitle = std::move(chapterTitle)](const ActivityResult& result) {
@@ -2430,6 +2433,11 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
     case EpubReaderMenuActivity::MenuAction::ASK_AI: {
       pendingAiSelection.clear();
       openPanelAfterRender(PanelAfterRender::AskAi);
+      break;
+    }
+    case EpubReaderMenuActivity::MenuAction::ASK_AI_SELECTION: {
+      nextClipAction_ = ClippingResult::Action::AskAi;
+      startClipSelection();
       break;
     }
     case EpubReaderMenuActivity::MenuAction::TOGGLE_VERTICAL:
@@ -5735,7 +5743,7 @@ void EpubReaderActivity::drawVerticalClippingHighlights(const VerticalPage& vpag
 }
 
 void EpubReaderActivity::startVerticalClipSelection(const int initialX, const int initialY, const int dragX,
-                                                    const int dragY) {
+                                                    const int dragY, const ClippingResult::Action confirmAction) {
   if (!verticalSection || !epub) return;
   // The page is copied below; a running build could still replace the section underneath.
   if (verticalBuildInProgress_.load(std::memory_order_relaxed)) {
@@ -5810,6 +5818,7 @@ void EpubReaderActivity::startVerticalClipSelection(const int initialX, const in
   activity->setRepaintPage(this, &repaintPageForPanelThunk);
   activity->setLiveSelection(this, &setLiveSelectionThunk);
   activity->setCellPx(verticalCellPx(renderer, effectiveReaderFontId()));
+  activity->setConfirmAction(confirmAction);
   if (dragX >= 0) activity->continueDragFrom(dragX, dragY);
   if (buildViewportWidth == 0 || buildViewportHeight == 0) {
     LOG_ERR("CLIP", "Cannot anchor clipping before the reader viewport is initialized");

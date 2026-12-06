@@ -728,7 +728,7 @@ bool ClipSelectionActivity::handleButtons(const uint8_t buttons) {
   }
 
   if (buttons & Input::INPUT_CONFIRM) {
-    confirmSelection();
+    confirmSelection(confirmAction);
     return true;
   }
 

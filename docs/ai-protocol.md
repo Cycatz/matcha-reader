@@ -25,6 +25,8 @@ The settings are also available as `GET`/`POST /api/ai` (see
 
 - Reader menu → **Ask AI** (EPUB books).
 - The selection bar → **Ask AI** (touch devices): the selected text goes as `selected_text`.
+- Reader menu → **Ask AI about Selection** (any EPUB, meant for button devices): select with the
+  buttons; **Done** sends the selection as `selected_text`.
 
 ## The action menu
 

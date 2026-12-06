@@ -34,6 +34,8 @@ class ClipSelectionActivity final : public Activity {
   // its own page and for the word-lookup panel), so the selection never drifts from the page.
   // The reader's cell size for this page, measured while its font is loaded (see VerticalClipCells).
   void setCellPx(const int px) { cellPx = px; }
+  // What Confirm does with a finished selection on button devices (default: save a clipping).
+  void setConfirmAction(const ClippingResult::Action action) { confirmAction = action; }
 
   void setRepaintPage(void* ctx, bool (*fn)(void*)) {
     repaintCtx = ctx;
@@ -180,6 +182,7 @@ class ClipSelectionActivity final : public Activity {
   const int initialX;
   const int initialY;
   OptionPopup actionPopup;
+  ClippingResult::Action confirmAction = ClippingResult::Action::Clip;
   // ponytail: retain 16 button frames during refresh; increase only if overflow is observed.
   std::array<uint8_t, 16> pendingButtons{};
   size_t pendingButtonCount = 0;

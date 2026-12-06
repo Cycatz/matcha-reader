@@ -1131,6 +1131,7 @@ The menu shows these entries, top to bottom. Some only appear when they apply to
 | **Word Lookup** | Looks up words in Japanese and Chinese books (see [§6](#6-language-learning-features)). |
 | **Translate Page** | Translates the page (see [6.2](#62-page-translation)). |
 | **Ask AI** | Sends the page to your own AI server and shows its answer (see [6.2.1](#621-ask-ai)). |
+| **Ask AI about Selection** | Select text with the buttons, as in **Create Clipping**; **Done** sends it to Ask AI instead of saving a clipping. |
 | **Reader Settings** | Font, spacing and other reading settings for this book. |
 | **Bookmarks** | Lists this book's bookmarks. Shown once you have one. |
 | **Toggle Bookmark** | Adds a bookmark on this page, or removes it if there is one already. |
@@ -1380,7 +1381,7 @@ The server decides what each action does. The protocol and an example server are
 card: the server URL, any request headers your server needs (for example an API key), and, if you
 like, your own actions with a prompt each. Header values are hidden after you save them.
 
-**Use.** Reader menu → **Ask AI**, or select text and tap **Ask AI** above the selection.
+**Use.** Reader menu → **Ask AI**, or select text and tap **Ask AI** above the selection. On a device with buttons only, reader menu → **Ask AI about Selection**: pick the first word with the buttons and press **Select**, move to the last word and press **Done**.
 
 1. A menu opens over the page: your own actions first, then the server's, then **Refresh
    actions**. The menu opens without the network. Only the very first time, before the reader

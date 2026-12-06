@@ -293,6 +293,19 @@ Successful response:
 Applied 2 setting(s)
 ```
 
+Sync server custom headers use the keys `koHeader1Name`, `koHeader1Value`,
+`koHeader2Name` and `koHeader2Value`, for example a Cloudflare Access service
+token. Like `koPassword`, the value keys are never returned by
+`GET /api/settings` (`value` is `null`, `hasPassword` tells whether one is set).
+The headers are sent with every request to the sync server.
+
+```bash
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -d '{"koServerUrl":"https://sync.example.com","koHeader1Name":"CF-Access-Client-Id","koHeader1Value":"id","koHeader2Name":"CF-Access-Client-Secret","koHeader2Value":"secret"}' \
+  http://crosspoint.local/api/settings
+```
+
 ## Font Management API
 
 ### `GET /api/fonts`
@@ -384,15 +397,35 @@ Response:
     "name": "My Catalog",
     "url": "http://calibre.local:8080/opds",
     "username": "reader",
-    "hasPassword": true
+    "hasPassword": true,
+    "headers": [
+      {"name": "CF-Access-Client-Id", "hasValue": true},
+      {"name": "", "hasValue": false}
+    ]
   }
 ]
 ```
+
+`headers` lists the server's custom header slots (up to 2). Header values are
+never returned; `hasValue` tells whether one is stored.
 
 ### `POST /api/opds`
 
 Adds or updates an OPDS server. Include `index` to update an existing entry.
 If `password` is omitted during an update, the existing password is preserved.
+
+`headers` is optional: one `{"name","value"}` entry per slot, in slot order.
+During an update, an entry without `value` keeps that slot's stored value, and
+an empty `name` clears the slot. Without `headers`, an update keeps all stored
+headers. The headers, like the login and any sign-in token, are sent only to the
+catalog's own origin (scheme, host and port), never to another host.
+
+```bash
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -d '{"name":"My Catalog","url":"https://books.example.com/opds","headers":[{"name":"CF-Access-Client-Id","value":"id"},{"name":"CF-Access-Client-Secret","value":"secret"}]}' \
+  http://crosspoint.local/api/opds
+```
 
 ```bash
 curl -X POST \

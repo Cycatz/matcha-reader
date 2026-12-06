@@ -724,8 +724,10 @@ In the Cover Grid theme the catalog stays inside the Library screen, with the ta
    - **Server Name**: Any name you like, e.g. "Home Calibre". Optional.
    - **OPDS Server URL**: The full catalog address. For Calibre Content Server it usually ends in `/opds`.
    - **Username** and **Password**: Only if the server asks you to log in.
-   - **Custom Header 1** and **Custom Header 2**: Only if your server's instructions tell you to set them. Most people leave these empty.
+   - **Custom Header 1** and **Custom Header 2**: Only if your server's instructions tell you to set them. Most people leave these empty. Each header is a name and a value, for example a Cloudflare Access service token: `CF-Access-Client-Id` and `CF-Access-Client-Secret`.
 4. To remove a server, open it and select **Delete Server**.
+
+Your login (username and password, or a sign-in token) and the custom headers go with every request to that server's own address: catalog pages, search, book downloads, covers and sign-in. They never go to another address, for example a download link or redirect to another host, or from `https` to `http`. Each server can have up to 2 headers.
 
 The same **OPDS Servers** screen also has **Download folder** (where downloaded books are saved) and **Filename format** (how they are named).
 
@@ -741,10 +743,10 @@ The device's web page lets you manage saved Wi-Fi networks and OPDS servers from
 1. On the device, open **File Transfer** and choose **Join a Network** or **Create Hotspot**.
 2. On your computer or phone, open `http://<device-ip>/settings` (the address shown on the device screen) or `http://crosspoint.local/settings`.
 3. In the **Wi-Fi Networks** card, add, edit or delete networks (network name, called SSID, plus an optional password).
-4. In the **OPDS Servers** card, add, edit or delete catalogs.
+4. In the **OPDS Servers** card, add, edit or delete catalogs, including their custom headers.
 
 Good to know:
-- Saved passwords are never shown again. A password field marked **(unchanged)** already has one stored.
+- Saved passwords and custom header values are never shown again. A field marked **(unchanged)** already has one stored.
 - To keep a stored password while editing, leave the password field empty.
 - You can save a hidden network here. Whether the device can then connect to it depends on the device's own Wi-Fi connection screen.
 
@@ -870,6 +872,10 @@ curl -i "http://<server-ip>:17200/users/create" \
    3. Set **Sync Server URL** to `http://<server-ip>:17200`, or `https://<server-ip>:7200` for the encrypted port.
    4. Set **Server Type** to **KoSync**.
    5. Select **Authenticate**.
+
+##### Custom Headers
+
+If your sync server sits behind an access gate, for example Cloudflare Access, set **Custom Header 1** and **Custom Header 2** under **Settings → Connectivity → CrossPoint Sync**, or on the web settings page. Each header is a name and a value, e.g. `CF-Access-Client-Id` and `CF-Access-Client-Secret`. The device sends them with every request to the sync server: sign-in, reading position, clippings and Insights. Most people leave them empty.
 
 ##### Syncing While Reading
 

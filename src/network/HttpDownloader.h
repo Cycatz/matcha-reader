@@ -96,7 +96,7 @@ class HttpDownloader {
    * capped at a few KB. Returns true when the response status is 2xx.
    */
   static bool postForm(const std::string& url, const std::string& formBody, std::string& outResponse,
-                       int* statusOut = nullptr);
+                       int* statusOut = nullptr, const std::vector<Header>& headers = {});
 
   /**
    * Download a file to the SD card with optional credentials. `headers` are

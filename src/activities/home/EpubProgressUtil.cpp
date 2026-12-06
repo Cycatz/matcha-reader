@@ -8,6 +8,13 @@
 
 namespace EpubProgress {
 
+int spineIndexFromCache(const std::string& cachePath, const char* logTag) {
+  HalFile f;
+  uint8_t data[2];
+  if (!Storage.openFileForRead(logTag, cachePath + "/progress.bin", f) || f.read(data, 2) != 2) return -1;
+  return data[0] | (data[1] << 8);
+}
+
 int percentFromCache(const std::string& cachePath, const char* logTag) {
   HalFile f;
   if (!Storage.openFileForRead(logTag, cachePath + "/progress.bin", f)) return -1;

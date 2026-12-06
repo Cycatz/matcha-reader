@@ -267,8 +267,7 @@ void XtcReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction a
       break;
     case EpubReaderMenuActivity::MenuAction::DELETE_CACHE: {
       if (xtc) {
-        const std::string cachePath = xtc->getCachePath();
-        if (Storage.exists(cachePath.c_str())) Storage.removeDir(cachePath.c_str());
+        BookReadingStats::clearDirKeepingStats(xtc->getCachePath());
       }
       onGoHome();
       return;

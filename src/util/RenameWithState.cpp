@@ -9,6 +9,7 @@
 
 #include "ClippingStore.h"
 #include "RecentBooksStore.h"
+#include "activities/reader/BookReadingStats.h"
 #include "util/BookWalk.h"
 #include "util/BookmarkUtil.h"
 
@@ -113,10 +114,12 @@ bool renamePathWithState(const std::string& oldPath, const std::string& newPath,
     return false;
   }
 
-  // Pass 3: recents. The walk now has to run over the NEW path, and reports the new book paths,
+  // Pass 3: recents, and CrossInk's stats folders (EPUB/TXT/MD; best effort, after the rename, so
+  // they never undo it). The walk now has to run over the NEW path, and reports the new book paths,
   // so each entry is mapped back to find what it used to be.
   bookwalk::forEachBook(newPath, 0, [&](const std::string& newBookPath) {
     const std::string oldBookPath = rebase(newBookPath, newPath, oldPath);
+    BookReadingStats::moveForBook(oldBookPath, newBookPath);
     RECENT_BOOKS.updatePath(oldBookPath, newBookPath, bookCachePath(oldBookPath), bookCachePath(newBookPath));
     return true;
   });

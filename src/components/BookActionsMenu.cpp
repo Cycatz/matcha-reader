@@ -9,6 +9,7 @@
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "activities/home/BookStatsActivity.h"
+#include "activities/reader/BookReadingStats.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/StatsWidgets.h"
 #include "util/BookProgress.h"
@@ -59,6 +60,8 @@ void recordFinished(const std::string& path, const bool unfinished) {
     BookStats stats;
     BookStats::recordFinish(path.c_str(), today.year, today.month, today.day, true, stats);
   }
+  // CrossInk's stats (Dashboard) follow too, as its own mark finished / unread does.
+  BookReadingStats::markFinished(path, !unfinished);
 }
 
 }  // namespace

@@ -140,6 +140,14 @@ A wallpaper over the page you were reading. The book shows through. See [Guide �
 
 <p align="center"><img src="docs/images/screenshots/sleep-screen-transparent.png" width="260" alt="Sleep wallpaper over the page text, which stays readable behind it"></p>
 
+### Dashboard theme
+
+The Dashboard theme and sleep screen come from [CrossInk](https://github.com/uxjulia/CrossInk) v1.4.0.1. Home shows the last book's cover with its reading stats: reading time, time left, progress, pages per minute, sessions and average session. The X3 shows daily average, start date and estimated finish date in place of sessions and average session. Below the cover are the title and chapter, and at the bottom total reading time and books read (on the X3: day streak and reader type). The Dashboard sleep screen shows the same layout on black. Pick them in **Settings → Display → UI Theme** and **Settings → Sleep → Sleep Screen**.
+
+These stats use CrossInk's own files, so stats CrossInk recorded on the same card show up. They are separate from Insights and are not synced. See [Guide §3.1.2](USER_GUIDE.md#312-dashboard-theme).
+
+The interface font is [Inter](https://rsms.me/inter/) in every theme, as in CrossInk.
+
 ### Also in this fork
 
 - Clippings and highlights work in vertical text too
@@ -219,4 +227,4 @@ This fork tracks upstream CrossPoint and merges each release.
 
 Built on [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader), open-source e-reader firmware, community-built and fully hackable.
 
-Dictionary data from [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) and [Jitendex](https://github.com/stephenmk/Jitendex), under their respective licences. The Matcha cat is all rights reserved, and not covered by the MIT License; see [assets/images/LICENSE](assets/images/LICENSE). Icons by [Tabler Icons](https://tabler.io/icons) (MIT). The end-of-book stamps (読了, 读完, 讀完, 睇完) are lettered in Noto Serif [JP](https://fonts.google.com/noto/specimen/Noto+Serif+JP), [SC](https://fonts.google.com/noto/specimen/Noto+Serif+SC), [TC](https://fonts.google.com/noto/specimen/Noto+Serif+TC) and [HK](https://fonts.google.com/noto/specimen/Noto+Serif+HK) (SIL Open Font License). The Insights sleep screen is lettered in [Barlow Condensed](https://github.com/jpt/barlow) and [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP) (SIL Open Font License).
+Dictionary data from [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) and [Jitendex](https://github.com/stephenmk/Jitendex), under their respective licences. The Matcha cat is all rights reserved, and not covered by the MIT License; see [assets/images/LICENSE](assets/images/LICENSE). Icons by [Tabler Icons](https://tabler.io/icons) (MIT). The end-of-book stamps (読了, 读完, 讀完, 睇完) are lettered in Noto Serif [JP](https://fonts.google.com/noto/specimen/Noto+Serif+JP), [SC](https://fonts.google.com/noto/specimen/Noto+Serif+SC), [TC](https://fonts.google.com/noto/specimen/Noto+Serif+TC) and [HK](https://fonts.google.com/noto/specimen/Noto+Serif+HK) (SIL Open Font License). The Dashboard theme, its icons and its reading stats come from [CrossInk](https://github.com/uxjulia/CrossInk) (MIT). The interface font is [Inter](https://github.com/rsms/inter) (SIL Open Font License). The Insights sleep screen is lettered in [Barlow Condensed](https://github.com/jpt/barlow) and [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP) (SIL Open Font License).

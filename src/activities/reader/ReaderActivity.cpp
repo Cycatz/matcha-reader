@@ -54,6 +54,7 @@ std::unique_ptr<Activity> ReaderActivity::create(GfxRenderer& renderer, MappedIn
 void ReaderActivity::notePageTurn(const bool forward, const bool succeeded) {
   sessionReporter.noteTurn(forward, succeeded);
   paceForwardPending.store(forward && succeeded, std::memory_order_release);
+  if (succeeded) inkStats.noteTurnPressed();
 }
 
 // The one place every reader here reports a page reaching the panel -- horizontal and vertical
@@ -67,6 +68,10 @@ void ReaderActivity::markPageRendered() {
   // the reading session's own bounds: shorter is skimming, longer is the reader away.
   const uint32_t now = millis();
   const bool forwardTurn = paceForwardPending.exchange(false, std::memory_order_acq_rel);
+  // Book state is read here, on the render task, so the loop task's commit never touches it.
+  float pagesLeft = 0.0f;
+  if (!remainingBookPages(pagesLeft)) pagesLeft = 0.0f;
+  inkStats.onPageShown(forwardTurn, hasTextProgress() ? progressBp : -1, statsChapterIndex(), pagesLeft);
   if (!hasTextProgress()) {
     paceHasAnchor = false;
     return;
@@ -108,6 +113,7 @@ void ReaderActivity::onEnter() {
   readingSessionStartMs = millis();
   enterPercent = loadOwnBookProgress(bookPath);
   onReaderEnter();
+  inkStats.start(statsDirPath());
   BookStats::recordOpen(bookPath.c_str());
   requestUpdate();
 }
@@ -137,6 +143,7 @@ void ReaderActivity::onExit() {
   }
   // Before onReaderExit(): it releases the book (and may move a finished one), after which
   // neither the session's document id nor the exit percentage can be computed.
+  inkStats.commit();
   flushReaderSession();
   const ScreenshotInfo exitInfo = hasBook() ? getScreenshotInfo() : ScreenshotInfo{};
   const bool hadBook = hasBook();
@@ -169,7 +176,10 @@ void ReaderActivity::onExit() {
   endOfBookOptionsReady.store(false, std::memory_order_release);
 }
 
-void ReaderActivity::prepareForSleep() { flushReaderSession(); }
+void ReaderActivity::prepareForSleep() {
+  inkStats.commit();
+  flushReaderSession();
+}
 
 void ReaderActivity::flushReaderSession() {
   sessionReporter.flush(bookPath, bookPath);

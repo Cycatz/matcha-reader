@@ -9,7 +9,11 @@ Their source font is not in the repository. To change their group sizes, run
 `python regroup_font_header.py ../builtinFonts/notosansjp_joyo_*_regular.h`; it
 regroups the existing headers with the caps from `fontconvert.py`.
 
-Reader and CJK fonts use row-aligned 2-bit DEFLATE groups. The Ubuntu UI fonts retain
+The UI font headers keep their `ubuntu_*` names but hold Inter (from
+`../builtinFonts/source/Inter/`, SIL Open Font License), as in CrossInk. They are
+used in every UI theme.
+
+Reader and CJK fonts use row-aligned 2-bit DEFLATE groups. The UI fonts retain
 their packed 1-bit pixels inside DEFLATE groups capped at 4 KiB. The firmware
 uses its existing hot-group buffer for these UI fonts; they do not occupy the
 four reader prewarm slots. Allocation failure skips the glyph and logs an error.

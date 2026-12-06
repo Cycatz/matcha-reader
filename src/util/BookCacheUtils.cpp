@@ -6,6 +6,7 @@
 #include <Xtc.h>
 
 #include "ClippingStore.h"
+#include "activities/reader/BookReadingStats.h"
 
 bool isBookCacheDirectoryName(const char* name) {
   if (!name) {
@@ -25,7 +26,8 @@ void clearBookCache(const std::string& path) {
   if (FsHelpers::hasReflowableBookExtension(path)) {
     Epub(path, "/.crosspoint").clearCache();
   } else if (FsHelpers::hasXtcExtension(path)) {
-    Xtc(path, "/.crosspoint").clearCache();
+    // An XTC book's CrossInk stats live in this folder; they stay, as in CrossInk.
+    BookReadingStats::clearDirKeepingStats(Xtc(path, "/.crosspoint").getCachePath());
   } else {
     return;
   }
@@ -35,5 +37,6 @@ void clearBookCache(const std::string& path) {
 bool removeBookFile(const std::string& path) {
   if (!Storage.remove(path.c_str())) return false;
   clearBookCache(path);
+  BookReadingStats::removeForBook(path);
   return ClippingStore::deleteForFilePath(path, "epub");
 }

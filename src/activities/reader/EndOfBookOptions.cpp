@@ -13,6 +13,7 @@
 #include <tuple>
 
 #include "BookActivity.h"
+#include "BookReadingStats.h"
 #include "BookStats.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
@@ -346,6 +347,8 @@ void EndOfBookOptions::loadSummary(const std::string& bookPath, const char* book
   // Only a list read in full can tell a first finish: otherwise no date is stored for it, but its finish is
   // still recorded (a second record of the same book is ignored).
   const bool firstFinish = totals.listRead && !totals.alreadyFinished;
+  // CrossInk's stats (Dashboard) count the book finished here too.
+  BookReadingStats::markFinished(bookPath, true);
   if (!totals.alreadyFinished) {
     ReadingStatsStore::Change update;
     update.year = today.year;

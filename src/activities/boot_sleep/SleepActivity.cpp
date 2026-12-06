@@ -32,10 +32,14 @@
 #include "CrossPointState.h"
 #include "GrayLogo.h"
 #include "ReadingStatsStore.h"
+#include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
+#include "activities/home/EpubProgressUtil.h"
+#include "activities/home/XtcProgressUtil.h"
 #include "activities/reader/ReaderUtils.h"
 #include "components/StatsWidgets.h"
 #include "components/UITheme.h"
+#include "components/themes/dashboard/DashboardTheme.h"
 #include "fontIds.h"
 #include "images/DeparturesType.h"
 #include "images/MoonIcon.h"
@@ -768,6 +772,8 @@ void SleepActivity::onEnter() {
       return renderBlankSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::STATS):
       return renderDeparturesSleepScreen();
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP):
+      return renderDashboardSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM):
       return renderCustomSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::COVER):
@@ -1169,6 +1175,56 @@ void SleepActivity::renderCoverSleepScreen() const {
   }
 
   return (this->*renderNoCoverSleepScreen)();
+}
+
+// The Dashboard home layout on black, for the book last open.
+void SleepActivity::renderDashboardSleepScreen() const {
+  const std::string& path = APP_STATE.openEpubPath;
+  const bool isXtc = FsHelpers::hasXtcExtension(path);
+  if (path.empty() || !(isXtc || FsHelpers::hasReflowableBookExtension(path))) return renderDefaultSleepScreen();
+  // A thumb not made yet is decoded below, which needs the heap the SD font caches hold.
+  releaseSdFontCachesForDecode(renderer);
+
+  RecentBook book;
+  book.path = path;
+  int progress = -1;
+  std::string chapter;
+  if (isXtc) {
+    Xtc xtc(path, "/.crosspoint");
+    if (xtc.load()) {
+      book.title = xtc.getTitle();
+      book.author = xtc.getAuthor();
+      if (!FsHelpers::hasCompleteBmp("SLP", xtc.getThumbBmpPath(DashboardMetrics::coverImageHeight))) {
+        xtc.generateThumbBmp(DashboardMetrics::coverImageHeight);
+      }
+      book.coverBmpPath = xtc.getThumbBmpPath();
+    }
+    progress = XtcProgress::percentForBook(path);
+  } else {
+    Epub epub(path, "/.crosspoint");
+    if (epub.load(true, true)) {
+      book.title = epub.getTitle();
+      book.author = epub.getAuthor();
+      if (!FsHelpers::hasCompleteBmp("SLP", epub.getThumbBmpPath(DashboardMetrics::coverImageHeight))) {
+        epub.generateThumbBmp(DashboardMetrics::coverImageHeight);
+      }
+      book.coverBmpPath = epub.getThumbBmpPath();
+      chapter = DashboardTheme::chapterTitle(epub);
+    }
+    progress = EpubProgress::percentFromCache(epub.getCachePath(), "SLP");
+  }
+  for (const RecentBook& recent : RECENT_BOOKS.getBooks()) {
+    if (recent.path == path && !recent.title.empty()) {
+      book.title = recent.title;
+      book.author = recent.author;
+      break;
+    }
+  }
+  auto stats = makeUniqueNoThrow<DashboardStats>();
+  if (!stats) return renderDefaultSleepScreen();
+  stats->load(path, static_cast<float>(progress), std::move(chapter));
+  DashboardTheme::drawSleepScreen(renderer, book, *stats);
+  renderer.displayBuffer(kSleepClean);
 }
 
 void SleepActivity::renderLastScreenSleepScreen() const {

@@ -5,6 +5,7 @@
 #include <string>
 
 #include "EndOfBookOptions.h"
+#include "InkStatsRecorder.h"
 #include "ReaderSessionReporter.h"
 #include "ReadingPace.h"
 #include "activities/Activity.h"
@@ -28,6 +29,13 @@ class ReaderActivity : public Activity {
   uint32_t paceAnchorMs = 0;
   int paceAnchorBp = 0;
   bool paceHasAnchor = false;
+  // CrossInk's reading stats (see InkStatsRecorder): fed in markPageRendered(), saved on exit and
+  // before sleep. Empty: this reader keeps none.
+  virtual std::string statsDirPath() const { return {}; }
+  // Pages left in the book at the current layout, for the time-left estimate; false when unknown.
+  virtual bool remainingBookPages(float& /*pages*/) const { return false; }
+  // The chapter on screen; CrossInk takes no pace sample from a turn into another chapter.
+  virtual int statsChapterIndex() const { return -1; }
   std::atomic<bool> pageRendered{false};
   bool bookRemembered = false;
   void markPageRendered();
@@ -119,4 +127,6 @@ class ReaderActivity : public Activity {
   unsigned long readingSessionStartMs = 0;
   int enterPercent = -1;  // the book's saved progress when it was opened
   bool syncedPositionOffered = false;
+
+  InkStatsRecorder inkStats;
 };

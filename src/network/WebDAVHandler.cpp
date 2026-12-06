@@ -6,7 +6,9 @@
 #include <Logging.h>
 
 #include "ClippingStore.h"
+#include "activities/reader/BookReadingStats.h"
 #include "util/BookCacheUtils.h"
+#include "util/BookWalk.h"
 #include "util/DeleteUtils.h"
 #include "util/TaskWatchdog.h"
 
@@ -556,10 +558,22 @@ void WebDAVHandler::handleMove(WebServer& s) {
   }
 
   clearBookCache(srcPath.c_str());
+  const bool isDir = file.isDirectory();
   file.close();
   const bool success = ClippingStore::moveBook(srcPath.c_str(), dstPath.c_str());
 
   if (success) {
+    // CrossInk's stats follow the book, or each book in a moved folder.
+    if (isDir) {
+      const std::string from = srcPath.c_str();
+      const std::string to = dstPath.c_str();
+      bookwalk::forEachBook(to, 0, [&](const std::string& newBookPath) {
+        BookReadingStats::moveForBook(from + newBookPath.substr(to.size()), newBookPath);
+        return true;
+      });
+    } else {
+      BookReadingStats::moveForBook(srcPath.c_str(), dstPath.c_str());
+    }
     s.send(dstExists ? 204 : 201);
   } else {
     s.send(500, "text/plain", "Move failed");

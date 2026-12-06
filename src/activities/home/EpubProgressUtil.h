@@ -13,4 +13,6 @@
 // to section-only progress if book.bin is missing entirely.
 namespace EpubProgress {
 int percentFromCache(const std::string& cachePath, const char* logTag);
-}
+// The spine index the book was left at, from progress.bin, or -1 when none is saved.
+int spineIndexFromCache(const std::string& cachePath, const char* logTag);
+}  // namespace EpubProgress

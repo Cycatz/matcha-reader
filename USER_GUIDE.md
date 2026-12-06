@@ -21,6 +21,7 @@ This guide covers the **CrossPoint** firmware as shipped in Matcha Reader: the b
   - [3. Screens](#3-screens)
     - [3.1 Home Screen](#31-home-screen)
       - [3.1.1 Tabs and Button Navigation (Cover Grid theme)](#311-tabs-and-button-navigation-cover-grid-theme)
+      - [3.1.2 Dashboard theme](#312-dashboard-theme)
     - [3.2 Reading Mode](#32-reading-mode)
     - [3.3 Browse Files Screen](#33-browse-files-screen)
     - [3.4 Library Screen](#34-library-screen)
@@ -186,6 +187,25 @@ On a device with buttons only, the cursor moves in one loop through the whole sc
 * **Back** leaves the screen. Hold **Back** to go to Home.
 
 A grey outline shows where the cursor is, whether on a cover, a row or a tab.
+
+#### 3.1.2 Dashboard theme
+
+The Dashboard theme comes from CrossInk. Home shows the cover of the last book you opened, with its reading stats beside it, its title and chapter under it, and your totals at the bottom. It works with buttons only.
+
+On the X3, Home shows daily average, days since you started and the estimated finish date in place of sessions and average session, and day streak and reader type in place of the totals.
+
+* **Back** opens the menu as a full-screen list. In the list, **Back** closes it and **Confirm** opens the item.
+* **Confirm** opens Browse Files.
+* **Left** opens Settings.
+* **Right** opens the last book. This hint is hidden when there is no recent book.
+
+The stats are kept the way CrossInk keeps them, in CrossInk's own files:
+
+* They are separate from [Insights](#7-reading-insights), so the numbers can differ.
+* Stats that CrossInk recorded on the same card are read.
+* They are not synced through the sync server.
+* A book counts as finished when you reach its end, or with **Mark as Read**. **Mark as Unread** undoes it.
+* They follow a book that you rename or move, on the device, in the web file manager or over WebDAV. **Clear Cache** keeps them. Deleting a book deletes its stats.
 
 ### 3.2 Reading Mode
 
@@ -353,6 +373,8 @@ any profile of **Settings → Reader → Text Settings**.
   - **RoundedRaff**: another rounded style.
   - **Cover Grid**: Home shows a grid of covers with a tab bar along the bottom (see
     [3.1.1](#311-tabs-and-button-navigation-cover-grid-theme)). Works with buttons or touch. Default on touch devices.
+  - **Dashboard**: Home shows the last book's cover with its reading stats, as in CrossInk (see
+    [3.1.2](#312-dashboard-theme)). Buttons only.
 
 - **Sunlight Fading Fix** (off by default): Fixes text fading in direct sunlight on some X4 screens. Not shown on
   touch devices, the X4 Pro or the X4 Classic.
@@ -375,6 +397,7 @@ any profile of **Settings → Reader → Text Settings**.
     straight back to that page.
   - **Transparent**: one of your pictures drawn on top of the current screen. See [Sleep Screen](#37-sleep-screen).
   - **Insights**: your reading insights, such as hours read, your daily streak and minutes read this week.
+  - **Dashboard**: the Dashboard home layout on black, for the last book you opened (EPUB, TXT, Markdown or XTC).
 
 - **Sleep Screen Cover Mode**: How a cover or custom sleep image fits the screen.
   - **Fit** (default): the whole picture, centred, with white borders where needed.
@@ -882,6 +905,7 @@ Choose what the screen shows while the device sleeps in **Settings → Sleep →
 | **Transparent**    | A picture drawn on top of the current page (see [Transparent sleep screen](#transparent-sleep-screen)). Shows **Dark** if no usable picture is found. |
 | **Cover + Transparent** | The transparent picture drawn on top of the cover of the last book you opened, from any screen. Behaves like **Transparent** if that book has no cover, and shows the plain cover if no usable picture is found. On the X4 the cover is drawn in dithered black and white under the picture. |
 | **Insights**          | Your reading insights styled as a train departures board: total hours read, current day streak and minutes this week. The board's words are always in English and Japanese. |
+| **Dashboard**         | The [Dashboard](#312-dashboard-theme) home layout on black: the last opened book's cover, its reading stats and your totals. Shows **Dark** if no book is open. |
 
 #### Cover settings
 

@@ -35,6 +35,8 @@ Look up any word on the page, in vertical or horizontal text. In Japanese and Ch
 
 **Page translation.** Translates the page to English with Gemini, in the same panel. Needs Wi-Fi and your own API key. See [Guide §6.2](USER_GUIDE.md#62-page-translation).
 
+**Ask AI.** Sends the page, a selection and other context to an AI server you run, and shows its answer in the panel, full screen, as a popup or as a picture. The server defines the actions. See [Guide §6.2.1](USER_GUIDE.md#621-ask-ai) and [docs/ai-protocol.md](docs/ai-protocol.md).
+
 <p align="center"><img src="docs/images/screenshots/translate-page.png" width="260" alt="A page translation in the floating panel"></p>
 
 Install a dictionary and that language's books get word lookup:
@@ -152,6 +154,7 @@ The interface font is [Inter](https://rsms.me/inter/) in every theme, as in Cros
 
 - Clippings and highlights work in vertical text too
 - Translate the selected text from the touch selection bar
+- Ask your own AI server about the selected text from the touch selection bar
 - Optimize EPUB on upload: splits single-file novels into chapters and fits images to the screen
 - Japanese and Chinese interface language support
 

@@ -69,6 +69,7 @@ This guide covers the **CrossPoint** firmware as shipped in Matcha Reader: the b
   - [6. Language Learning Features](#6-language-learning-features)
     - [6.1 Word Lookup](#61-word-lookup)
     - [6.2 Page Translation](#62-page-translation)
+    - [6.2.1 Ask AI](#621-ask-ai)
     - [6.3 Japanese Books](#63-japanese-books)
     - [6.4 Chinese Books](#64-chinese-books)
     - [6.5 Books in Other Languages](#65-books-in-other-languages)
@@ -367,6 +368,7 @@ any profile of **Settings → Reader → Text Settings**.
   **Never**. In manga each panel step counts as a page.
 
 - **UI Theme**: The look of the menus.
+- **UI Font**: The font of the menus and other screens outside the book. **Default** is the built-in font. The list also shows the font families on the SD card that have 8, 10 and 12 pt sizes. Characters the chosen font lacks come from the built-in fonts. A family without a bold cut shows bold text as regular.
   - **Classic**: the original CrossPoint look.
   - **Lyra**: rounded elements and menu icons. Default on button devices.
   - **Lyra Extended**: Lyra with three books on the [Home Screen](#31-home-screen) instead of one.
@@ -1128,6 +1130,7 @@ The menu shows these entries, top to bottom. Some only appear when they apply to
 | **Links and footnotes** | Opens the footnote panel. Shown when the chapter has footnotes. |
 | **Word Lookup** | Looks up words in Japanese and Chinese books (see [§6](#6-language-learning-features)). |
 | **Translate Page** | Translates the page (see [6.2](#62-page-translation)). |
+| **Ask AI** | Sends the page to your own AI server and shows its answer (see [6.2.1](#621-ask-ai)). |
 | **Reader Settings** | Font, spacing and other reading settings for this book. |
 | **Bookmarks** | Lists this book's bookmarks. Shown once you have one. |
 | **Toggle Bookmark** | Adds a bookmark on this page, or removes it if there is one already. |
@@ -1182,7 +1185,7 @@ A clipping saves a passage you have selected and highlights it on the page.
 
 **With buttons:** choose **Create Clipping** in the Reader Menu. Move to the first word and press **Confirm**, then move to the last word and press **Confirm** again to save. **Back** clears the selection. Press **Back** again to leave.
 
-**With touch:** press and hold a word. Its definition opens, with a handle on each side of the word. Drag a handle to turn the lookup into a selection. If your page turns use swipes only, holding a word starts the selection right away. Drag the handles to set the start and end, then tap one of the buttons above the selection (below it when the selection is at the top of the page): **Define** (look it up), **Translate** (with Gemini, see [6.2](#62-page-translation)), **Clip** or **Save** (bookmark the page). When the selection holds several words, **Define** shows the word it opens on first and further words of the selection (up to ten) on the next pages. They fill in while you read; a **Loading...** page at the end means more are coming. Back or a tap outside the panel stops the lookups.
+**With touch:** press and hold a word. Its definition opens, with a handle on each side of the word. Drag a handle to turn the lookup into a selection. If your page turns use swipes only, holding a word starts the selection right away. Drag the handles to set the start and end, then tap one of the buttons above the selection (below it when the selection is at the top of the page): **Define** (look it up), **Translate** (with Gemini, see [6.2](#62-page-translation)), **Ask AI** (see [6.2.1](#621-ask-ai)), **Clip** or **Save** (bookmark the page). When the selection holds several words, **Define** shows the word it opens on first and further words of the selection (up to ten) on the next pages. They fill in while you read; a **Loading...** page at the end means more are coming. Back or a tap outside the panel stops the lookups.
 
 To carry a selection onto the next page, hold the end handle on the last word for a second. A selection can cover up to three pages of the same chapter. To remove a clipping, press and hold its highlighted text.
 
@@ -1366,6 +1369,28 @@ browser.
 4. Press Back, or tap outside the panel, to return to the book.
 
 <p align="center"><img src="docs/images/screenshots/translate-page.png" width="260" alt="A page translation in the floating panel"></p>
+
+#### 6.2.1 Ask AI
+
+Ask AI sends what you are reading to an AI server that you run yourself, and shows its answer.
+The server decides what each action does. The protocol and an example server are in
+[docs/ai-protocol.md](docs/ai-protocol.md).
+
+**Setup.** Open the device's web page (File Transfer), go to **Settings**, and fill in the **AI**
+card: the server URL, any request headers your server needs (for example an API key), and, if you
+like, your own actions with a prompt each. Header values are hidden after you save them.
+
+**Use.** Reader menu → **Ask AI**, or select text and tap **Ask AI** above the selection.
+
+1. A menu opens over the page: your own actions first, then the server's, then **Refresh
+   actions**. The menu opens without the network. Only the very first time, before the reader
+   knows the server's actions, it fetches them first.
+2. Pick an action. The reader connects to Wi-Fi as Translate does, and shows "Asking...".
+3. The server's answer opens the way the server asks: in the panel over the page, full screen, as
+   a short popup, or as a picture. Turn long answers with Left / Right. Press Back to return to
+   the book.
+
+The server can change its actions in any answer. The new menu shows the next time you open Ask AI.
 
 ### 6.3 Japanese Books
 

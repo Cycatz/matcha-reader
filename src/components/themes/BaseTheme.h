@@ -333,7 +333,7 @@ class BaseTheme {
   static void drawSelectionHandle(const GfxRenderer& renderer, Rect rect, HandleCorner corner);
   static int selectionHandleSize();
   // Selection action bar: a 32px outline icon over its label in each slot (see drawSelectionActions).
-  static constexpr int SELECTION_ACTION_COUNT = 4;
+  static constexpr int SELECTION_ACTION_COUNT = 5;
   // Labels in the status bar's 8pt font: the icons lead, the words confirm them.
   static constexpr int SELECTION_ACTION_FONT_ID = SMALL_FONT_ID;
   static constexpr int SELECTION_ACTION_ICON_PX = 32;

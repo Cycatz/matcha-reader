@@ -1280,8 +1280,8 @@ void BaseTheme::drawSelectionHandle(const GfxRenderer& renderer, const Rect rect
 
 namespace {
 const char* selectionActionLabel(const int index) {
-  constexpr StrId ids[BaseTheme::SELECTION_ACTION_COUNT] = {StrId::STR_SELECTION_DEFINE, StrId::STR_TRANSLATE,
-                                                            StrId::STR_CLIP, StrId::STR_SELECTION_SAVE};
+  constexpr StrId ids[BaseTheme::SELECTION_ACTION_COUNT] = {
+      StrId::STR_SELECTION_DEFINE, StrId::STR_TRANSLATE, StrId::STR_ASK_AI, StrId::STR_CLIP, StrId::STR_SELECTION_SAVE};
   return I18n::getInstance().get(ids[index]);
 }
 }  // namespace
@@ -1295,13 +1295,13 @@ BaseTheme::SelectionActionWidths BaseTheme::selectionActionWidths(const GfxRende
   return widths;
 }
 
-// One card, four actions, each an outline icon over its label (the stock reader's selection
+// One card, five actions, each an outline icon over its label (the stock reader's selection
 // bar). Hit areas are selectionGeometry::button() over the same widths.
 void BaseTheme::drawSelectionActions(const GfxRenderer& renderer, const Rect rect, const int anchorX,
                                      const bool pointUp) {
   const int font = SELECTION_ACTION_FONT_ID;
-  const freeink::Icon* icons[SELECTION_ACTION_COUNT] = {&icon_clip_lookup_32, &icon_clip_translate_32,
-                                                        &icon_clip_clip_32, &icon_clip_bookmark_32};
+  const freeink::Icon* icons[SELECTION_ACTION_COUNT] = {
+      &icon_clip_lookup_32, &icon_clip_translate_32, &icon_clip_ask_ai_32, &icon_clip_clip_32, &icon_clip_bookmark_32};
   renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, SELECTION_ACTION_RADIUS_PX, Color::White);
   renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, SELECTION_ACTION_LINE_PX,
                            SELECTION_ACTION_RADIUS_PX, true);

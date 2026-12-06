@@ -36,7 +36,8 @@ class EpubReaderMenuActivity final : public UiListActivity {
     TOGGLE_VERTICAL,
     TOGGLE_FURIGANA,
     TOGGLE_PANELS_ONLY,
-    READER_SETTINGS
+    READER_SETTINGS,
+    ASK_AI
   };
 
   struct MenuItem {

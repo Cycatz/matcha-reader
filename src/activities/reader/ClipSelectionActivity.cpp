@@ -35,8 +35,8 @@ constexpr unsigned long TOUCH_PAGE_ADVANCE_HOLD_MS = 1000;
 constexpr int TOUCH_PAGE_END_DWELL_SLOP_PX = 8;
 // Slot order of the action bar; drawn by BaseTheme::drawSelectionActions in the same order.
 constexpr ClippingResult::Action SELECTION_ACTIONS[BaseTheme::SELECTION_ACTION_COUNT] = {
-    ClippingResult::Action::Lookup, ClippingResult::Action::Translate, ClippingResult::Action::Clip,
-    ClippingResult::Action::Bookmark};
+    ClippingResult::Action::Lookup, ClippingResult::Action::Translate, ClippingResult::Action::AskAi,
+    ClippingResult::Action::Clip, ClippingResult::Action::Bookmark};
 
 const char* cleanWordStart(const char* text) {
   if (!text) return "";

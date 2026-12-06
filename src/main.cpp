@@ -47,6 +47,7 @@
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "activities/home/StatsSyncActivity.h"
+#include "activities/reader/AiActivity.h"
 #include "activities/reader/EpubReaderTranslationActivity.h"
 #include "activities/settings/ClockSyncActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
@@ -147,7 +148,9 @@ constexpr uint32_t SILENT_REBOOT_TARGET_SETTINGS = 3;
 constexpr uint32_t SILENT_REBOOT_TARGET_TAB = 4;
 // File Transfer > Join Network, entered through a reboot for a fresh heap (upstream's 3).
 constexpr uint32_t SILENT_REBOOT_TARGET_JOIN_NETWORK = 5;
-constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_JOIN_NETWORK;  // bounds the setup() range check
+// Ask AI, re-entered on a fresh heap with its request stashed in AiActivity::pendingPath().
+constexpr uint32_t SILENT_REBOOT_TARGET_AI = 6;
+constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_AI;  // bounds the setup() range check
 // Bit in silentRebootPayload, which is a separate word from the target above -- the two
 // never share bits.
 constexpr uint32_t SILENT_REBOOT_LIGHT_ON = 1U << 0;
@@ -272,6 +275,16 @@ void silentRestartToTranslation() {
   silentRebootTarget = SILENT_REBOOT_TARGET_TRANSLATE;
   silentRebootMagic = SILENT_REBOOT_MAGIC;
   LOG_DBG("MAIN", "Silent restart (target=translate)");
+  GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+  delay(50);
+  ESP.restart();
+}
+
+void silentRestartToAi() {
+  if (deepSleepInProgress) return;  // sleeping supersedes the heap-defrag reboot
+  silentRebootTarget = SILENT_REBOOT_TARGET_AI;
+  silentRebootMagic = SILENT_REBOOT_MAGIC;
+  LOG_DBG("MAIN", "Silent restart (target=ai)");
   GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
   delay(50);
   ESP.restart();
@@ -668,7 +681,7 @@ void setupDisplayAndFonts(bool seamless = false) {
   EpdFontFamily::setBuiltinFallback(&cjk12FontFamily);
 
   // Discover and load SD card fonts
-  sdFontSystem.begin(renderer);
+  sdFontSystem.begin(renderer, smallFontFamily, ui10FontFamily, ui12FontFamily);
 
   LOG_DBG("MAIN", "Fonts setup");
 }
@@ -920,6 +933,11 @@ void setup() {
     translateStashText = Storage.readFile(translateStashPath().c_str()).c_str();
     Storage.remove(translateStashPath().c_str());
   }
+  std::string aiStashAction;
+  if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_AI) {
+    aiStashAction = Storage.readFile(AiActivity::pendingPath().c_str()).c_str();
+    Storage.remove(AiActivity::pendingPath().c_str());
+  }
   // Output polarity is resolved per render by ActivityManager (night mode
   // inverts only the reading surfaces), so nothing to restore here.
 
@@ -938,8 +956,14 @@ void setup() {
     // reader, which resumes the open book through the normal target=reader path above.
     activityManager.replaceActivity(std::make_unique<EpubReaderTranslationActivity>(
         renderer, mappedInputManager, std::move(translateStashText), "", /*resumedAfterRestart=*/true));
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_AI && !aiStashAction.empty()) {
+    // Ask AI restarted for a fresh heap; its context files are still on the card. On exit it
+    // silent-restarts to the reader like Translate.
+    activityManager.replaceActivity(
+        std::make_unique<AiActivity>(renderer, mappedInputManager, std::move(aiStashAction)));
   } else if (resume == BootResume::Silent &&
-             (snapshotTarget == SILENT_REBOOT_TARGET_READER || snapshotTarget == SILENT_REBOOT_TARGET_TRANSLATE) &&
+             (snapshotTarget == SILENT_REBOOT_TARGET_READER || snapshotTarget == SILENT_REBOOT_TARGET_TRANSLATE ||
+              snapshotTarget == SILENT_REBOOT_TARGET_AI) &&
              !APP_STATE.openEpubPath.empty()) {
     // Plain reader resume -- also the fallback for a translate target whose stash was
     // missing/unreadable: land back in the book rather than home.

@@ -106,6 +106,9 @@ class Epub {
   bool generateThumbBmp(int height, BmpConvertCancelFn shouldCancel = nullptr, void* cancelCtx = nullptr) const;
   // Locate the cover without building spine, TOC, or reading caches.
   bool generateThumbBmpFromSource(int height);
+  // The OPF's <dc:publisher>, read on demand (the metadata cache does not keep it). Empty when
+  // the book names none. Streams the OPF and stops at the element, so no copy of it is held.
+  std::string readPublisher() const;
   uint8_t* readItemContentsToBytes(const std::string& itemHref, size_t* size = nullptr,
                                    bool trailingNullByte = false) const;
   bool readItemContentsToStream(const std::string& itemHref, Print& out, size_t chunkSize, bool allowEarlyStop = false,

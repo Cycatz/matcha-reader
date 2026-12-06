@@ -96,6 +96,7 @@ std::vector<EpubReaderMenuActivity::MenuItem> EpubReaderMenuActivity::buildMenuI
     items.push_back({MenuAction::WORD_LOOKUP, StrId::STR_WORD_LOOKUP});
   }
   items.push_back({MenuAction::TRANSLATE_PAGE, StrId::STR_TRANSLATE_PAGE});
+  if (!mangaMode) items.push_back({MenuAction::ASK_AI, StrId::STR_ASK_AI});
   // Vertical Text and Furigana moved into Reader Settings (SettingInfo::DynamicToggle, gated
   // there on the same condition this menu used to gate TOGGLE_VERTICAL/TOGGLE_FURIGANA) so they
   // sit with the rest of the reading-experience settings instead of this per-page action menu.

@@ -207,3 +207,9 @@ void InkStatsRecorder::commit() {
   paceSampleCount = 0;
   hasSessionStart = getCurrentLocalReadingStatsDateTime(sessionStart);
 }
+
+void InkStatsRecorder::snapshot(BookReadingStats& bookOut, GlobalReadingStats& globalOut) {
+  std::lock_guard<std::mutex> lock(mutex);
+  bookOut = book;
+  globalOut = global;
+}

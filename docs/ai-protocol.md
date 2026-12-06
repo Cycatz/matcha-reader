@@ -1,0 +1,174 @@
+# Ask AI protocol
+
+Ask AI sends what you are reading to a server you run, and shows the server's answer. The reader
+holds no model, no API key of its own, and no prompt logic: the server decides what each action
+does. An example server is in [examples/ai_route.py](examples/ai_route.py).
+
+## Setup on the device
+
+Open the device's web page (File Transfer), go to **Settings**, and fill in the **AI** card:
+
+- **Server URL**: the base, for example `https://example.com/reader`. The reader calls
+  `<base>/actions` and `<base>/run`.
+- **Headers**: any number of name/value pairs sent with every request (an API key,
+  `CF-Access-Client-Id` and `CF-Access-Client-Secret` for Cloudflare Access, ...). Values are
+  write-only: the page shows "(unchanged)" for a saved value and never reads it back. On the card
+  they are stored obfuscated in `/.crosspoint/ai.json`, which the file manager and plugins cannot
+  read or write.
+- **Actions on this device**: optional actions with a name, a prompt and the context to send.
+  They are listed first in the Ask AI menu, before the server's actions (see below).
+
+The settings are also available as `GET`/`POST /api/ai` (see
+[webserver-endpoints.md](webserver-endpoints.md)).
+
+## Where Ask AI appears
+
+- Reader menu → **Ask AI** (EPUB books).
+- The selection bar → **Ask AI** (touch devices): the selected text goes as `selected_text`.
+
+## The action menu
+
+The menu opens at once, without the network. It lists:
+
+1. the actions written on the device's web page, then
+2. the server's actions, from the cache `/.crosspoint/ai_actions.json`, then
+3. **Refresh actions**, which fetches `GET <base>/actions` now.
+
+The cache is filled in two ways:
+
+- On the very first use, when there is no cache yet, the reader fetches `GET <base>/actions`
+  before showing the menu (this one time only).
+- Every `POST <base>/run` reply may carry an `actions` array. When it does, the reader replaces
+  the cache with it. So a change on the server shows up in the menu one use later, with no extra
+  wait.
+
+### `GET <base>/actions`
+
+```json
+{
+  "actions": [
+    {"id": "explain", "name": "Explain", "prompt": "", "context": ["selection", "page"]},
+    {"id": "summary", "name": "Summarise chapter", "context": ["page", "previous_pages", "toc"]}
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Sent back as `action`. Optional; defaults to `name`. |
+| `name` | The menu label. Entries without a name are skipped. |
+| `prompt` | Optional text sent back as `prompt`. |
+| `context` | The context groups to send (below). Missing means `["selection", "page"]`; `[]` sends none. |
+
+At most 24 server actions are kept.
+
+### How device actions combine with server actions
+
+Both kinds are listed; nothing is merged or overridden. A device action is sent with
+`action` = its name and `prompt` = the prompt typed on the web page, exactly as typed. The reader
+does not fill in placeholders: a prompt like `Explain {selected_text} simply` reaches the server
+as written, and the server substitutes what it wants from the request. The example server does
+this with Python's `str.format_map`.
+
+## `POST <base>/run`
+
+The request body is JSON, `Content-Type: application/json`, plus the configured headers.
+
+```json
+{
+  "action": "explain",
+  "prompt": "",
+  "selected_text": "which",
+  "page_text": "Every book is a journey, but this one ...",
+  "highlights": ["..."],
+  "vocab": ["猫 (ねこ)", "..."],
+  "previous_pages": ["text of the page before", "the one before that"],
+  "truncated": ["previous_pages"],
+  "book": {
+    "title": "The Wisdom of Insecurity", "author": "Alan W. Watts", "lang": "en-US",
+    "publisher": "Knopf Doubleday Publishing Group", "file": "/Books/wisdom.epub",
+    "chapter": "Introduction", "chapter_index": 7, "page": 17, "total_pages": 466, "progress": 0.036,
+    "toc": ["Contents", "Introduction", "..."]
+  },
+  "reading": {
+    "book_seconds": 0, "book_sessions": 0, "book_pages_turned": 0, "seconds_per_page": 0,
+    "time_left_seconds": 0, "total_seconds": 45240, "total_pages_turned": 1300, "total_sessions": 42,
+    "books_finished": 3
+  },
+  "device": {
+    "time": "2026-12-06T22:32:08", "battery": 100, "ui_lang": "EN", "font": "Noto Serif",
+    "font_size": 14, "firmware": "2.0.0"
+  }
+}
+```
+
+**Small fields always go:** `action`, `prompt`, `book` (without `toc`), `reading` and `device`.
+
+- `book.page` / `book.total_pages` are book-wide when the reader knows the book's page count,
+  otherwise counted over the chapters laid out so far, as in the reader menu header.
+  `book.progress` is 0 to 1. `book.publisher` is the OPF's `dc:publisher`, or empty.
+- `reading` is the reading statistics the Dashboard shows: this book, then all books.
+- `device.time` is local time, or `null` when the clock was never set.
+
+**Big fields** are sent only for the context groups the action asks for, and share a budget of
+6144 bytes of text, filled in this order:
+
+| Group | Field | Content |
+|---|---|---|
+| `selection` | `selected_text` | The selection, when Ask AI was opened on one. |
+| `page` | `page_text` | The text of the page on screen. |
+| `highlights` | `highlights` | Clippings saved in this book, in book order. |
+| `vocab` | `vocab` | Words saved with sentence mining in the book's language, newest first, as `word (reading)`. |
+| `previous_pages` | `previous_pages` | Earlier pages of the current chapter, nearest first, up to 12. |
+| `toc` | `book.toc` | Chapter titles. |
+
+When the budget runs out, a plain-text field is cut at a character boundary, and a list stops
+before the first entry that does not fit (only a list's first entry is cut). Each cut field is
+named in `truncated`, which is left out when nothing was cut. A requested group with nothing in
+it is sent empty (`""` is left out, a list is `[]`).
+
+## The reply
+
+```json
+{"title": "Explain", "text": "# What is going on\n\nThis page sets the **scene**.", "display": "panel"}
+```
+
+| Field | Meaning |
+|---|---|
+| `title` | Heading of the panel or the full screen. |
+| `text` | The answer, in light markup (below). |
+| `display` | `panel` (default), `fullscreen`, `toast` or `image`. |
+| `url` | For `image`: the picture to show. |
+| `actions` | Optional. Replaces the cached action list (same shape as `GET /actions`). |
+
+The reply may be at most 16 KB. A status other than 200 shows "The AI server did not answer
+(code)".
+
+- **panel**: the floating panel over the page, the same as Translate and the dictionary. Long text
+  is split into pages: Left / Right, the page buttons or a swipe.
+- **fullscreen**: the whole screen, title on top, paged the same way.
+- **toast**: a short popup over the page for 3 seconds (`text`, or `title` when `text` is
+  empty), cut to one line. Any button closes it sooner.
+- **image**: the reader downloads `url` and shows it full screen until Back. Use a 480x800 1-bit
+  BMP (rotate it for landscape). A relative `url` is resolved against the base: `img.bmp` becomes
+  `<base>/img.bmp`, `/img.bmp` keeps only the base's scheme and host. The configured headers are
+  sent with the download too.
+
+### Light markup
+
+| Write | Shows |
+|---|---|
+| a blank line | a new paragraph |
+| `# Heading` (any number of `#`) | a bold line |
+| `- item` | a bullet with a hanging indent |
+| `**bold**` | bold |
+
+A single line break inside a paragraph is a space, as in Markdown. Nothing else is interpreted.
+
+## Network and memory
+
+Ask AI uses the same Wi-Fi steps as Translate: it joins the last network you used, or opens the
+Wi-Fi list. HTTPS is not verified against a certificate store (the TLS stack has none), the same as
+Translate and KOReader sync. When the memory is too fragmented for TLS, the reader restarts once
+on a clean heap with the request saved, and sends it then. Leaving Ask AI after using the network
+restarts the reader into the same page, as Translate does.

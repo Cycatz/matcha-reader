@@ -445,6 +445,42 @@ curl -X POST \
   http://crosspoint.local/api/opds/delete
 ```
 
+## Ask AI Settings API
+
+The Ask AI server, its request headers, and the actions written on the device. See
+[ai-protocol.md](./ai-protocol.md). Stored in `/.crosspoint/ai.json`, which the file and plugin
+endpoints refuse to read or write.
+
+### `GET /api/ai`
+
+```json
+{
+  "base_url": "https://example.com/reader",
+  "headers": [{"name": "X-Api-Key", "hasValue": true}],
+  "actions": [{"name": "Explain", "prompt": "Explain {selected_text}", "context": ["selection", "page"]}],
+  "groups": ["selection", "page", "highlights", "vocab", "previous_pages", "toc"]
+}
+```
+
+Header values are never returned; `hasValue` says whether one is saved. `groups` lists the
+context group names an action may use.
+
+### `POST /api/ai`
+
+Each top-level key is optional; a key that is present replaces that part.
+
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"base_url":"https://example.com/reader","headers":[{"name":"X-Api-Key","value":"secret"}],"actions":[]}' \
+  http://crosspoint.local/api/ai
+```
+
+- `headers` is the whole list, at most 8. An entry without `value` keeps the saved value of the
+  header with the same name; an entry with an empty name is dropped.
+- `actions` is the whole list, at most 12: `name`, `prompt`, and `context` (group names;
+  missing means `["selection", "page"]`).
+- A trailing `/` on `base_url` is removed.
+
 ## Wi-Fi Credential API
 
 ### `GET /api/wifi`

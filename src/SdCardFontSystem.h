@@ -33,7 +33,17 @@ class SdCardFontSystem {
   SdCardFontSystem(const SdCardFontSystem&) = delete;
   SdCardFontSystem& operator=(const SdCardFontSystem&) = delete;
   /// Discover SD card fonts and load user's saved selection. Call once during setup.
-  void begin(GfxRenderer& renderer);
+  /// small/ui10/ui12 are the built-in UI fonts, which a UI font from the card replaces.
+  void begin(GfxRenderer& renderer, const EpdFontFamily& small, const EpdFontFamily& ui10, const EpdFontFamily& ui12);
+
+  /// True when the family can be the UI font: a .cpfont family with the 8, 10 and 12 pt cuts.
+  static bool supportsUiFont(const SdCardFontFamilyInfo& family);
+  /// Bind the UI fonts to an installed family, or to the built-ins (empty name). A family's
+  /// missing glyphs come from the built-in UI font of the same size. Returns false on failure,
+  /// with the built-ins restored. The caller holds RenderLock after startup.
+  bool applyUiFont(GfxRenderer& renderer, const char* name);
+  /// Family the UI fonts are bound to, or "" for the built-ins.
+  const char* activeUiFontName() const { return activeUiFontName_; }
 
   /// Ensure the correct SD font family is loaded for the current settings.
   /// Call before entering the reader or after settings change.
@@ -250,6 +260,16 @@ class SdCardFontSystem {
   // Send every UI font to the companion's resident font (loaded at pointSize), scaled to the UI
   // font's own size.
   void lendCompanionToUiFonts(GfxRenderer& renderer, int sdFontId, uint8_t pointSize);
+
+  // --- UI font from the card (Settings > Display > UI Font) ---
+  bool customUiFont() const { return activeUiFontName_[0] != '\0'; }
+  bool loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRenderer& renderer);
+  void restoreBuiltinUiFonts(GfxRenderer& renderer);
+  // The UI font's three cuts, each under its built-in's font id.
+  SdCardFontManager uiCpfonts_;
+  const EpdFontFamily* builtinUiFonts_[3] = {};
+  char activeUiFontName_[32] = "";
+  char failedUiFontName_[32] = "";  // last name applyUiFont() could not load
 
   SdCardFontManager fallbackManager_;
   // The other Chinese script's cut, loaded for a dictionary session (see loadLookupVariant).

@@ -26,6 +26,8 @@ class InkStatsRecorder {
   // Loop task, on exit and before sleep. Saves the session so far, then stops the page timer until
   // the next page is shown, so time spent after it (a Wi-Fi wait before sleep) is not counted.
   void commit();
+  // A copy of the book and all-books stats as they stand now (Ask AI's "reading" fields).
+  void snapshot(BookReadingStats& bookOut, GlobalReadingStats& globalOut);
 
  private:
   bool paceSeconds(uint16_t& seconds) const;

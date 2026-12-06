@@ -48,6 +48,8 @@
 #include "WifiCredentialStore.h"
 #include "WifiPowerSaveGuard.h"
 #include "activities/reader/BookReadingStats.h"
+#include "ai/AiProtocol.h"
+#include "ai/AiSettingsStore.h"
 #include "html/FilesPageHtml.generated.h"
 #include "html/FontsPageHtml.generated.h"
 #include "html/HomePageHtml.generated.h"
@@ -399,6 +401,9 @@ class CrossPointWebServer::RouteHandler final : public RequestHandler {
         {"/api/fetch", HTTP_POST, [](S& s) { s.handleFetch(); }, nullptr},
         {"/api/book-key", HTTP_POST, [](S& s) { s.handleBookKey(); }, nullptr},
         {"/api/plugin-fs", HTTP_POST, [](S& s) { s.handlePluginFs(); }, [](S& s) { s.handlePluginFsUpload(); }},
+
+        {"/api/ai", HTTP_GET, [](S& s) { s.handleGetAiSettings(); }, nullptr},
+        {"/api/ai", HTTP_POST, [](S& s) { s.handlePostAiSettings(); }, nullptr},
 
         {"/api/wifi", HTTP_GET, [](S& s) { s.handleGetWifiNetworks(); }, nullptr},
         {"/api/wifi", HTTP_POST, [](S& s) { s.handlePostWifiNetwork(); }, nullptr},
@@ -2035,6 +2040,56 @@ void CrossPointWebServer::handleDeleteOpdsServer() {
 
   OPDS_STORE.removeServer(static_cast<size_t>(idx));
   LOG_DBG("WEB", "Deleted OPDS server at index %d", idx);
+  server->send(200, "text/plain", "OK");
+}
+
+// ---- Ask AI settings API ----
+// Header values are write-only, as OPDS passwords: GET reports only whether one is set, and a POST
+// header without "value" keeps the stored one (HttpHeaderList::fromWebJson).
+void CrossPointWebServer::handleGetAiSettings() const {
+  AI_SETTINGS.loadFromFile();
+  JsonDocument doc;
+  doc["base_url"] = AI_SETTINGS.baseUrl;
+  AI_SETTINGS.headers.toPublicJson(doc["headers"].to<JsonArray>());
+  JsonArray actions = doc["actions"].to<JsonArray>();
+  for (const auto& action : AI_SETTINGS.actions) ai::actionToJson(action, actions.add<JsonObject>());
+  JsonArray groups = doc["groups"].to<JsonArray>();
+  for (int i = 0; i < ai::GROUP_COUNT; i++) groups.add(ai::groupName(i));
+  String out;
+  serializeJson(doc, out);
+  server->send(200, "application/json", out);
+}
+
+void CrossPointWebServer::handlePostAiSettings() {
+  if (!server->hasArg("plain")) {
+    server->send(400, "text/plain", "Missing JSON body");
+    return;
+  }
+  JsonDocument doc;
+  const DeserializationError err = deserializeJson(doc, server->arg("plain"));
+  if (err) {
+    server->send(400, "text/plain", String("Invalid JSON: ") + err.c_str());
+    return;
+  }
+  AI_SETTINGS.loadFromFile();
+  if (doc["base_url"].is<const char*>()) {
+    std::string url = doc["base_url"] | "";
+    while (!url.empty() && url.back() == '/') url.pop_back();
+    AI_SETTINGS.baseUrl = std::move(url);
+  }
+  if (doc["headers"].is<JsonArrayConst>()) {
+    const HttpHeaderList previous = AI_SETTINGS.headers;
+    AI_SETTINGS.headers.fromWebJson(doc["headers"].as<JsonArrayConst>(), previous);
+  }
+  if (doc["actions"].is<JsonArrayConst>()) {
+    AI_SETTINGS.actions.clear();
+    ai::actionsFromJson(doc["actions"].as<JsonArrayConst>(), AI_SETTINGS.actions, AiSettingsStore::MAX_ACTIONS,
+                        /*fromServer=*/false);
+  }
+  if (!AI_SETTINGS.saveToFile()) {
+    server->send(500, "text/plain", "Could not save");
+    return;
+  }
   server->send(200, "text/plain", "OK");
 }
 

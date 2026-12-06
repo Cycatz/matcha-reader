@@ -304,3 +304,7 @@ bool ReaderActivity::handleForcedRefresh() {
   requestUpdate();
   return true;
 }
+
+void ReaderActivity::readingStatsSnapshot(BookReadingStats& book, GlobalReadingStats& global) {
+  inkStats.snapshot(book, global);
+}

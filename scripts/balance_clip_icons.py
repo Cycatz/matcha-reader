@@ -18,7 +18,7 @@ from PIL import Image
 PX = 32
 STROKE_PX = 3
 # Largest ink dimension as a share of the canvas. Round and wide shapes read bigger, so they get less.
-FILL = {"search": 0.80, "language": 0.80, "quote": 0.70, "bookmark": 0.84}
+FILL = {"search": 0.80, "language": 0.80, "quote": 0.70, "bookmark": 0.84, "sparkles": 0.84}
 
 
 def paths(svg_dir, name):

@@ -195,7 +195,9 @@ void SettingsActivity::rebuildSettings() {
 
   for (auto& setting : all) {
     if (!belongsHere(setting)) continue;
+    const bool isUiTheme = setting.nameId == StrId::STR_UI_THEME;
     settings.push_back(std::move(setting));
+    if (isUiTheme) settings.push_back(SettingInfo::Action(StrId::STR_UI_FONT, SettingAction::UiFont));
   }
   if (dictionaryPage) {
     std::sort(settings.begin(), settings.end(),
@@ -477,6 +479,52 @@ void SettingsActivity::toggleSelectedSetting() {
                                  rebuildSettings();
                                });
         break;
+      case SettingAction::UiFont: {
+        const auto& families = sdFontSystem.registry().getFamilies();
+        // names[i] is the family behind option i; "" is Default.
+        std::vector<std::string> options;
+        std::vector<std::string> names;
+        options.reserve(families.size() + 1);
+        names.reserve(families.size() + 1);
+        options.emplace_back(tr(STR_DEFAULT_VALUE));
+        names.emplace_back();
+        int current = 0;
+        for (const auto& fam : families) {
+          if (!SdCardFontSystem::supportsUiFont(fam)) continue;
+          if (fam.name == sdFontSystem.activeUiFontName()) current = static_cast<int>(options.size());
+          options.push_back(fam.name);
+          names.push_back(fam.name);
+        }
+        optionPopup.show(StrId::STR_UI_FONT, std::move(options), current, [this, names](const int idx) {
+          if (idx < 0 || idx >= static_cast<int>(names.size())) return;
+          const char* name = names[idx].c_str();
+          bool applied;
+          {
+            RenderLock lock;
+            if (strcmp(name, sdFontSystem.activeUiFontName()) == 0 && strcmp(name, SETTINGS.uiFontFamilyName) == 0) {
+              return;
+            }
+            char previous[sizeof(SETTINGS.uiFontFamilyName)];
+            snprintf(previous, sizeof(previous), "%s", sdFontSystem.activeUiFontName());
+            applied = sdFontSystem.applyUiFont(renderer, name);
+            if (!applied && previous[0] != '\0') sdFontSystem.applyUiFont(renderer, previous);
+          }
+          if (!applied) {
+            const char* const errorOptions[] = {tr(STR_OK_BUTTON)};
+            optionPopup.showMessage("", tr(STR_UI_FONT_LOAD_FAILED), errorOptions, 1, 0, nullptr);
+            requestUpdate();
+            return;
+          }
+          if (strcmp(name, SETTINGS.uiFontFamilyName) != 0) {
+            snprintf(SETTINGS.uiFontFamilyName, sizeof(SETTINGS.uiFontFamilyName), "%s", name);
+            SETTINGS.saveToFile();
+          }
+          rebuildSettings();
+          requestUpdate();
+        });
+        requestUpdate();
+        return;
+      }
       case SettingAction::Plugins:
         // A switch row: flips in place.
         SETTINGS.pluginsEnabled = SETTINGS.pluginsEnabled ? 0 : 1;
@@ -558,6 +606,10 @@ void SettingsActivity::openSleepTimeoutPicker() {
 
 std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   if (setting.action == SettingAction::HomeButton) return tr(STR_CONFIGURE);
+  if (setting.action == SettingAction::UiFont) {
+    const char* name = sdFontSystem.activeUiFontName();
+    return name[0] == '\0' ? tr(STR_DEFAULT_VALUE) : name;
+  }
   if (setting.type == SettingType::ENUM && setting.valuePtr != nullptr) {
     // Guard like the valueGetter branch below: a corrupt/migrated settings
     // byte must not index past the enum table.

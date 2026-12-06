@@ -40,6 +40,8 @@ class ReaderActivity : public Activity {
   virtual bool remainingBookPages(float& /*pages*/) const { return false; }
   // The chapter on screen; CrossInk takes no pace sample from a turn into another chapter.
   virtual int statsChapterIndex() const { return -1; }
+  // A copy of this book's and the all-books reading stats, for Ask AI's "reading" fields.
+  void readingStatsSnapshot(BookReadingStats& book, GlobalReadingStats& global);
   std::atomic<bool> pageRendered{false};
   bool bookRemembered = false;
   void markPageRendered();

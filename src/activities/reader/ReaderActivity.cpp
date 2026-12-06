@@ -481,3 +481,9 @@ void ReaderActivity::commitInkStats() {
   inkPaceSampleCount = 0;
   inkHasSessionStart = getCurrentLocalReadingStatsDateTime(inkSessionStart);
 }
+
+void ReaderActivity::readingStatsSnapshot(BookReadingStats& book, GlobalReadingStats& global) {
+  std::lock_guard<std::mutex> lock(inkStatsMutex);
+  book = inkBook;
+  global = inkGlobal;
+}

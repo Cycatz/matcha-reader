@@ -150,6 +150,8 @@ class CrossPointWebServer {
   void handleGetOpdsServers() const;
   void handlePostOpdsServer();
   void handleDeleteOpdsServer();
+  void handleGetAiSettings() const;
+  void handlePostAiSettings();
 
   // Wi-Fi credential handlers
   void handleGetWifiNetworks() const;

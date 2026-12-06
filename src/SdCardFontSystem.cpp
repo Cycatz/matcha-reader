@@ -112,7 +112,11 @@ static_assert(std::size(kUiFontSizes) == 3, "SdCardFontSystem::lookupUiPrevious_
 
 }  // namespace
 
-void SdCardFontSystem::begin(GfxRenderer& renderer) {
+void SdCardFontSystem::begin(GfxRenderer& renderer, const EpdFontFamily& small, const EpdFontFamily& ui10,
+                             const EpdFontFamily& ui12) {
+  builtinUiFonts_[0] = &small;
+  builtinUiFonts_[1] = &ui10;
+  builtinUiFonts_[2] = &ui12;
   // The built-in jōyō-subset fallback installed by main.cpp -- the floor we return to when
   // no CJK-capable SD font is available.
   defaultGlobalFallback_ = EpdFontFamily::getGlobalFallback();
@@ -132,6 +136,9 @@ void SdCardFontSystem::begin(GfxRenderer& renderer) {
   ensureCjkFallback(renderer, SETTINGS.fontPointSize);
   updateGlobalFallback(renderer);
 
+  // After the reader font: the UI faces must fit beside it.
+  if (SETTINGS.uiFontFamilyName[0] != '\0') applyUiFont(renderer, SETTINGS.uiFontFamilyName);
+
   LOG_DBG("SDFS", "SD font system ready (%d families discovered)", registry_.getFamilyCount());
 }
 
@@ -139,6 +146,75 @@ void SdCardFontSystem::ensureLoaded(GfxRenderer& renderer) {
   ensureSelectedLoaded(renderer);
   ensureCjkFallback(renderer, SETTINGS.fontPointSize);
   updateGlobalFallback(renderer);
+  // releaseAllResidentFonts() puts the built-in UI fonts back; bring the saved UI font back with
+  // the rest. A family that failed to load is not retried until the setting changes.
+  if (SETTINGS.uiFontFamilyName[0] != '\0' && strcmp(SETTINGS.uiFontFamilyName, activeUiFontName_) != 0 &&
+      strcmp(SETTINGS.uiFontFamilyName, failedUiFontName_) != 0) {
+    applyUiFont(renderer, SETTINGS.uiFontFamilyName);
+  }
+}
+
+bool SdCardFontSystem::supportsUiFont(const SdCardFontFamilyInfo& family) {
+  if (family.vector) return false;
+  return std::all_of(std::begin(kUiFontSizes), std::end(kUiFontSizes),
+                     [&](const UiFontSize& ui) { return family.hasSize(ui.pointSize); });
+}
+
+bool SdCardFontSystem::loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRenderer& renderer) {
+  // Three resident tables beside the reader font; keep room for a page build.
+  static constexpr uint32_t kMinFreeHeap = 50 * 1024;
+  for (size_t i = 0; i < std::size(kUiFontSizes); ++i) {
+    const auto& ui = kUiFontSizes[i];
+    renderer.removeFont(ui.fontId);
+    if (!uiCpfonts_.loadFamilyVariant(family, renderer, ui.pointSize, ui.fontId, builtinUiFonts_[i])) return false;
+    if (ESP.getFreeHeap() < kMinFreeHeap) {
+      LOG_ERR("SDFS", "Not enough heap for the UI font %s (%u free)", family.name.c_str(),
+              static_cast<unsigned>(ESP.getFreeHeap()));
+      return false;
+    }
+  }
+  return true;
+}
+
+void SdCardFontSystem::restoreBuiltinUiFonts(GfxRenderer& renderer) {
+  for (size_t i = 0; i < std::size(kUiFontSizes); ++i) {
+    renderer.removeFont(kUiFontSizes[i].fontId);
+    renderer.insertFont(kUiFontSizes[i].fontId, *builtinUiFonts_[i]);
+  }
+}
+
+bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want) {
+  if (builtinUiFonts_[0] == nullptr) return false;  // before begin()
+  uiCpfonts_.unloadFonts(renderer);
+  activeUiFontName_[0] = '\0';
+  failedUiFontName_[0] = '\0';
+  if (*want) {
+    const auto* family = registry_.findFamily(want);
+    if (family && supportsUiFont(*family)) {
+      // A UI family takes what it lacks from the built-in UI fonts only. Drop the reader font's UI
+      // sizes and the companion's mapping: they would send UI strings elsewhere, and the reader
+      // sizes point at the built-in entries replaced here.
+      for (const auto& ui : kUiFontSizes) renderer.clearFallbackFont(ui.fontId);
+      manager_.unloadExtras(renderer);
+      if (loadUiCpfonts(*family, renderer)) {
+        snprintf(activeUiFontName_, sizeof(activeUiFontName_), "%s", want);
+        LOG_DBG("SDFS", "UI font: %s", want);
+        return true;
+      }
+      uiCpfonts_.unloadFonts(renderer);
+    }
+    LOG_ERR("SDFS", "UI font '%s' missing or failed to load; using built-in", want);
+    snprintf(failedUiFontName_, sizeof(failedUiFontName_), "%s", want);
+  }
+  restoreBuiltinUiFonts(renderer);
+  setupUiFallbacks(renderer);
+  // A companion the UI was lent before stays loaded; lend it again to the restored fonts.
+  const std::string& selected = manager_.currentFamilyName();
+  if (const int companion = companionFontId();
+      companion != 0 && (selected.empty() || !loadedFamilyCovers(manager_, selected, cjkProbe()))) {
+    lendCompanionToUiFonts(renderer, companion, fallbackManager_.currentPointSize());
+  }
+  return *want == '\0';
 }
 
 void SdCardFontSystem::ensureSelectedLoaded(GfxRenderer& renderer) {
@@ -291,6 +367,7 @@ void SdCardFontSystem::ensureSelectedLoaded(GfxRenderer& renderer) {
 }
 
 void SdCardFontSystem::setupUiFallbacks(GfxRenderer& renderer) {
+  if (customUiFont()) return;  // a UI font from the card falls back to the built-ins only
   const std::string& familyName = manager_.currentFamilyName();
   if (familyName.empty()) return;  // no SD family loaded — nothing to fall back to
 
@@ -357,6 +434,7 @@ void SdCardFontSystem::setupUiFallbacks(GfxRenderer& renderer) {
 
 void SdCardFontSystem::registerUiSizes(SdCardFontManager& mgr, const SdCardFontFamilyInfo& family,
                                        GfxRenderer& renderer) {
+  if (customUiFont()) return;
   for (const auto& ui : kUiFontSizes) {
     const int sdFontId = mgr.loadFamilyExtraSize(family, renderer, ui.pointSize);
     if (sdFontId != 0) {
@@ -379,6 +457,7 @@ void SdCardFontSystem::registerUiSizes(SdCardFontManager& mgr, const SdCardFontF
 }
 
 void SdCardFontSystem::lendCompanionToUiFonts(GfxRenderer& renderer, const int sdFontId, const uint8_t pointSize) {
+  if (customUiFont()) return;
   // The companion, or a selected CJK family, is resident at ONE size -- the reader's in a book,
   // 12 pt for the UI alone -- and the CJK cuts ship nothing below 12 pt. Unmapped, an 8 or 10 pt UI font takes each
   // glyph the built-in subset lacks from the global fallback at that size: a Chinese title, a
@@ -1080,6 +1159,12 @@ void SdCardFontSystem::releaseAllResidentFonts(GfxRenderer& renderer) {
   unloadLookupVariant(renderer);
   if (!fallbackManager_.currentFamilyName().empty()) fallbackManager_.unloadAll(renderer);
   if (!manager_.currentFamilyName().empty()) manager_.unloadAll(renderer);
+  // The UI font too: these screens draw in the built-in UI fonts, and ensureLoaded() restores it.
+  if (customUiFont()) {
+    uiCpfonts_.unloadFonts(renderer);
+    activeUiFontName_[0] = '\0';
+    restoreBuiltinUiFonts(renderer);
+  }
   updateGlobalFallback(renderer);
 
   // Glyph slabs and hot groups are owned by FontCacheManager rather than either SD-font manager.
@@ -1283,7 +1368,7 @@ void SdCardFontSystem::addTtfSources(TtfEpdFont& font) {
 }
 
 void SdCardFontSystem::setupTtfUiFallbacks(GfxRenderer& renderer) {
-  if (ttfFamily_.empty()) return;
+  if (ttfFamily_.empty() || customUiFont()) return;
   // Small caches: UI strings (titles/rows) are short. Each UI family is 4-style
   // but LAZY, so only the regular face is ever built for UI text — the bold/
   // italic faces cost nothing. All faces share the reader's sources (streamed

@@ -768,7 +768,7 @@ class EpubReaderActivity final : public ReaderActivity {
   // Footnotes and translation float over the page. Picked from the reader menu, the framebuffer
   // still holds the menu, so they wait for render() to put the page back first: render() sets
   // panelPageReady once the page is drawn, and the next readerLoop() opens the panel.
-  enum class PanelAfterRender : uint8_t { None, Footnotes, Translation };
+  enum class PanelAfterRender : uint8_t { None, Footnotes, Translation, AskAi };
   std::atomic<PanelAfterRender> panelAfterRender{PanelAfterRender::None};
   std::atomic<bool> panelPageReady{false};
   void openPanelAfterRender(PanelAfterRender panel);
@@ -778,6 +778,11 @@ class EpubReaderActivity final : public ReaderActivity {
   // A selection to translate instead of the page; consumed by openTranslationPanel() once the
   // page has been repainted without the selection UI.
   std::string pendingTranslationText;
+  // Ask AI: the selection it was opened on (empty from the menu), the context it saves to the
+  // card for AiActivity, and the launch.
+  std::string pendingAiSelection;
+  void saveAiContext(const std::string& selection);
+  void openAskAi();
   // Repaints the current page, vertical or horizontal (body + status bar), for the word-lookup
   // panel's select view, which owns no page of its own -- a VerticalPage copy would cost ~15KB,
   // the same headroom the scan and the dictionary caches need. Called from the panel's render(),

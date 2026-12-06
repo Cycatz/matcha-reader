@@ -1335,6 +1335,85 @@ bool Epub::generateThumbBmpForCover(int height, const std::string& coverImageHre
   return false;
 }
 
+namespace {
+// Scans streamed OPF bytes for the text of the first <...:publisher> or <publisher> element, then
+// refuses further bytes so the zip read stops early.
+class PublisherSink final : public Print {
+ public:
+  std::string publisher;
+  size_t write(uint8_t c) override { return feed(static_cast<char>(c)) ? 1 : 0; }
+  size_t write(const uint8_t* buf, size_t size) override {
+    for (size_t i = 0; i < size; i++) {
+      if (!feed(static_cast<char>(buf[i]))) return i;
+    }
+    return size;
+  }
+
+ private:
+  enum { TEXT, TAG, CAPTURE, DONE } state = TEXT;
+  std::string tag;
+  bool feed(const char c) {
+    switch (state) {
+      case DONE:
+        return false;
+      case TEXT:
+        if (c == '<') {
+          state = TAG;
+          tag.clear();
+        }
+        return true;
+      case TAG:
+        if (c == '>') {
+          const size_t nameEnd = tag.find_first_of(" \t\r\n/");
+          const std::string name = tag.substr(0, nameEnd);
+          const bool match =
+              name == "publisher" || (name.size() > 10 && name.compare(name.size() - 10, 10, ":publisher") == 0);
+          state = match && tag.back() != '/' ? CAPTURE : TEXT;
+          // The metadata block ends before the manifest: nothing to find past it.
+          if (name == "manifest") state = DONE;
+          return state != DONE;
+        }
+        if (tag.size() < 64) tag += c;
+        return true;
+      case CAPTURE:
+        if (c == '<' || publisher.size() >= 160) {
+          state = DONE;
+          return false;
+        }
+        publisher += c;
+        return true;
+    }
+    return false;
+  }
+};
+
+void decodeBasicEntities(std::string& text) {
+  // &amp; last, so "&amp;lt;" stays "&lt;".
+  static constexpr const char* FROM[] = {"&lt;", "&gt;", "&quot;", "&apos;", "&amp;"};
+  static constexpr const char* TO[] = {"<", ">", "\"", "'", "&"};
+  for (size_t i = 0; i < 5; i++) {
+    size_t pos = 0;
+    while ((pos = text.find(FROM[i], pos)) != std::string::npos) {
+      text.replace(pos, strlen(FROM[i]), TO[i]);
+      pos += 1;
+    }
+  }
+}
+}  // namespace
+
+std::string Epub::readPublisher() const {
+  std::string opfPath;
+  if (!findContentOpfFile(&opfPath)) return "";
+  PublisherSink sink;
+  readItemContentsToStream(opfPath, sink, 512, /*allowEarlyStop=*/true);
+  std::string out = std::move(sink.publisher);
+  const size_t first = out.find_first_not_of(" \t\r\n");
+  const size_t last = out.find_last_not_of(" \t\r\n");
+  out = first == std::string::npos ? std::string() : out.substr(first, last - first + 1);
+  decodeBasicEntities(out);
+  return out;
+}
+
 uint8_t* Epub::readItemContentsToBytes(const std::string& itemHref, size_t* size, const bool trailingNullByte) const {
   if (itemHref.empty()) {
     LOG_DBG("EBP", "Failed to read item, empty href");

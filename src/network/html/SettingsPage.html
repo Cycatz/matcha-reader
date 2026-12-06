@@ -40,6 +40,7 @@
 
   <div id="wifi-container"></div>
   <div id="opds-container"></div>
+  <div id="ai-container"></div>
 
   </main>
 <!--#include file="shared/Footer.html.inc" -->
@@ -604,6 +605,111 @@
     }
   }
 
+  // --- Ask AI ---
+  // One server (base URL), any number of request headers, and the device's own actions. Header
+  // values are write-only like passwords: the page never sees them; a blank value with a name
+  // already saved keeps the stored one ("(unchanged)").
+  let aiSettings = {base_url: '', headers: [], actions: [], groups: []};
+
+  function aiHeaderRow(h, i) {
+    return '<div class="setting-row">' +
+        '<span class="setting-control"><input type="text" placeholder="Header name" id="ai-hname-' + i + '" value="' + escapeHtml(h.name || '') + '"></span>' +
+        '<span class="setting-control"><input type="password" id="ai-hvalue-' + i + '" placeholder="' + (h.hasValue ? '(unchanged)' : 'Value') + '"></span>' +
+        '<button class="btn-small btn-delete" onclick="removeAiHeader(' + i + ')">Remove</button>' +
+      '</div>';
+  }
+
+  function aiActionBox(a, i) {
+    const ctx = a.context || [];
+    let boxes = '';
+    aiSettings.groups.forEach(function(g) {
+      boxes += '<label style="margin-right:10px;white-space:nowrap;"><input type="checkbox" id="ai-actx-' + i + '-' + g + '"' +
+        (ctx.indexOf(g) >= 0 ? ' checked' : '') + '> ' + g + '</label>';
+    });
+    return '<div class="item-box">' +
+      '<div class="setting-row"><span class="setting-name">Name</span>' +
+        '<span class="setting-control"><input type="text" id="ai-aname-' + i + '" value="' + escapeHtml(a.name || '') + '"></span></div>' +
+      '<div class="setting-row"><span class="setting-name">Prompt</span>' +
+        '<span class="setting-control"><textarea rows="3" style="width:100%" id="ai-aprompt-' + i + '">' + escapeHtml(a.prompt || '') + '</textarea></span></div>' +
+      '<div class="setting-row"><span class="setting-name">Send</span><span class="setting-control">' + boxes + '</span></div>' +
+      '<div class="item-actions"><button class="btn-small btn-delete" onclick="removeAiAction(' + i + ')">Delete</button></div>' +
+    '</div>';
+  }
+
+  function renderAiSection() {
+    let html = '<div class="card"><h2>AI</h2>' +
+      '<div class="setting-row"><span class="setting-name">Server URL</span>' +
+        '<span class="setting-control"><input type="text" id="ai-base" placeholder="https://example.com/reader" value="' + escapeHtml(aiSettings.base_url || '') + '"></span></div>' +
+      '<h3>Headers</h3>';
+    aiSettings.headers.forEach(function(h, i) { html += aiHeaderRow(h, i); });
+    html += '<div style="margin:8px 0;"><button class="btn-small btn-add" onclick="addAiHeader()">+ Add Header</button></div>' +
+      '<h3>Actions on this device</h3>' +
+      '<p style="color:var(--label-color);">Shown first in the Ask AI menu, before the actions the server sends.</p>';
+    aiSettings.actions.forEach(function(a, i) { html += aiActionBox(a, i); });
+    html += '<div style="margin:8px 0;"><button class="btn-small btn-add" onclick="addAiAction()">+ Add Action</button></div>' +
+      '<div class="item-actions"><button class="btn-small btn-save-server" onclick="saveAiSettings()">Save</button></div>' +
+    '</div>';
+    document.getElementById('ai-container').innerHTML = html;
+  }
+
+  // Copies what is typed back into aiSettings, so adding or removing a row keeps the rest.
+  function readAiForm() {
+    aiSettings.base_url = document.getElementById('ai-base').value.trim();
+    aiSettings.headers.forEach(function(h, i) {
+      h.name = document.getElementById('ai-hname-' + i).value.trim();
+      const v = document.getElementById('ai-hvalue-' + i).value;
+      if (v) { h.value = v; } else { delete h.value; }
+    });
+    aiSettings.actions.forEach(function(a, i) {
+      a.name = document.getElementById('ai-aname-' + i).value.trim();
+      a.prompt = document.getElementById('ai-aprompt-' + i).value;
+      a.context = aiSettings.groups.filter(function(g) { return document.getElementById('ai-actx-' + i + '-' + g).checked; });
+    });
+  }
+
+  function addAiHeader() { readAiForm(); aiSettings.headers.push({name: '', hasValue: false}); renderAiSection(); }
+  function removeAiHeader(i) { readAiForm(); aiSettings.headers.splice(i, 1); renderAiSection(); }
+  function addAiAction() { readAiForm(); aiSettings.actions.push({name: '', prompt: '', context: ['selection', 'page']}); renderAiSection(); }
+  function removeAiAction(i) { readAiForm(); aiSettings.actions.splice(i, 1); renderAiSection(); }
+
+  async function loadAiSettings() {
+    try {
+      const resp = await fetch('/api/ai');
+      if (!resp.ok) throw new Error('Failed to load');
+      aiSettings = await resp.json();
+      renderAiSection();
+    } catch (e) {
+      console.error('AI load error:', e);
+    }
+  }
+
+  async function saveAiSettings() {
+    readAiForm();
+    const data = {
+      base_url: aiSettings.base_url,
+      headers: aiSettings.headers.filter(function(h) { return h.name; }).map(function(h) {
+        const out = {name: h.name};
+        if (h.value !== undefined) out.value = h.value;
+        return out;
+      }),
+      actions: aiSettings.actions.filter(function(a) { return a.name; }).map(function(a) {
+        return {name: a.name, prompt: a.prompt, context: a.context};
+      })
+    };
+    try {
+      const resp = await fetch('/api/ai', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+      });
+      if (!resp.ok) throw new Error(await resp.text());
+      showWebToast('AI settings saved!', false);
+      await loadAiSettings();
+    } catch (e) {
+      showWebToast('Error: ' + e.message, true);
+    }
+  }
+
   // Sequential, not concurrent: the device's web server handles one client
   // connection at a time, and simultaneous fetches on page load can
   // stall long enough inside a single response to trip the firmware watchdog.
@@ -611,6 +717,7 @@
     await loadSettings();
     await loadWifiNetworks();
     await loadOpdsServers();
+    await loadAiSettings();
   })();
 </script>
 </body>

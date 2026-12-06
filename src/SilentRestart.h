@@ -25,6 +25,8 @@ void silentRestartToLibraryTab(int libraryTab);  // LibraryTabs::Tab value
 // is ~110KB, so a translation that is impossible mid-session succeeds trivially.
 // If the stash is missing/empty at boot, setup() falls back to the reader.
 void silentRestartToTranslation();
+// Ask AI on a fresh heap; the request waits in AiActivity::pendingPath().
+void silentRestartToAi();
 
 // One page of extracted source text, written by EpubReaderTranslationActivity
 // just before silentRestartToTranslation() and consumed (read + deleted) by

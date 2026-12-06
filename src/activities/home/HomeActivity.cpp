@@ -32,12 +32,14 @@
 #include "components/BookActionsMenu.h"
 #include "components/HomeTabBar.h"
 #include "components/UITheme.h"
+#include "components/themes/dashboard/DashboardTheme.h"
 #include "fontIds.h"
 
 namespace {
 // Matches LibraryListActivity's hold threshold: the same gesture on every screen that offers book
 // actions.
 constexpr unsigned long LONG_PRESS_MS = 1000;
+
 }  // namespace
 
 int HomeActivity::getMenuItemCount() const {
@@ -340,8 +342,11 @@ void HomeActivity::onEnter() {
     coverGridUi = makeUniqueNoThrow<CoverGridHomeUi>(renderer);
     if (!coverGridUi) LOG_ERR("HOME", "OOM: cover grid UI; using standard home");
   }
+  dashboard = SETTINGS.uiTheme == CrossPointSettings::DASHBOARD;
+  dashboardMenuOpen = false;
   loadRecentBooks(coverGridUi ? CoverGridHomeUi::MAX_BOOKS : metrics.homeRecentBooksCount);
   hasContinueReading = !recentBooks.empty();
+  if (dashboard) loadDashboardStats();
   if (coverGridUi) {
     fillCoverGridFromLibrary();
     resolveGridCoverPaths();
@@ -441,6 +446,10 @@ void HomeActivity::loop() {
   // Only once a card has measured the slot it draws into: a job at any other height writes a
   // thumb no card ever asks for, and every slot keeps drawing the placeholder.
   if (!recentsLoaded) postNextCoverJob(coverTargetHeight());
+  if (dashboard) {
+    loopDashboard();
+    return;
+  }
 
   // The long-press menu is a modal over the grid: while it is up it takes every input.
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
@@ -461,28 +470,7 @@ void HomeActivity::loop() {
       }
       return;
     }
-    switch (indexToMenuItem(menuIndex, hasLibrarySlot())) {
-      case HomeMenuItem::FILE_BROWSER:
-        onFileBrowserOpen();
-        break;
-      case HomeMenuItem::LIBRARY:
-        onLibraryOpen();
-        break;
-      case HomeMenuItem::OPDS_BROWSER:  // the library slot
-        hasPlugins ? onPluginsOpen() : onOpdsBrowserOpen();
-        break;
-      case HomeMenuItem::FILE_TRANSFER:
-        onFileTransferOpen();
-        break;
-      case HomeMenuItem::READING_STATS:
-        onStatsOpen();
-        break;
-      case HomeMenuItem::SETTINGS_MENU:
-        onSettingsOpen();
-        break;
-      default:
-        break;
-    }
+    activateMenuItem(indexToMenuItem(menuIndex, hasLibrarySlot()));
   };
 
   // Cover grid home splits navigation by button group (see below); the flat
@@ -621,6 +609,10 @@ void HomeActivity::render(RenderLock&&) {
   }
   // The owed clean pass repaints everything, so it skips both fast paths below.
   const bool scrubbing = scrubNow.exchange(false);
+  if (dashboard) {
+    renderDashboard(scrubbing);
+    return;
+  }
   // Fast path: a cursor move between two covers over an intact frame moves the ring and nothing
   // else. A full render re-opens and re-decodes every cover thumb from SD, which is what made
   // stepping sluggish on the boards with no PSRAM to snapshot them into.
@@ -637,16 +629,9 @@ void HomeActivity::render(RenderLock&&) {
   const Rect content = UITheme::getInstance().getContentArea(renderer);
 
   // Build menu items dynamically (both render paths need the same model)
-  std::vector<const char*> menuItems = {tr(STR_MENU_RECENT_BOOKS), tr(STR_BROWSE_FILES), tr(STR_FILE_TRANSFER),
-                                        tr(STR_STATS), tr(STR_SETTINGS_TITLE)};
-  std::vector<UIIcon> menuIcons = {Library, Folder, Transfer, Stats, Settings};
-
-  // One slot for network catalogs: the plugin list when any plugin is installed (it lists the
-  // OPDS servers too), the OPDS browser alone otherwise.
-  if (hasLibrarySlot()) {
-    menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
-    menuIcons.insert(menuIcons.begin() + 2, hasPlugins ? Plugins : Library);
-  }
+  std::vector<const char*> menuItems;
+  std::vector<UIIcon> menuIcons;
+  buildMenu(menuItems, menuIcons);
 
   if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
     // Insert Continue Reading at the top if enabled in theme
@@ -736,6 +721,127 @@ void HomeActivity::render(RenderLock&&) {
   // reader leaves its page; only a HALF pass scrubs them, owed until Home is left alone (armScrub).
   renderer.displayBuffer(scrubbing ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
   armScrub();
+}
+
+void HomeActivity::loadDashboardStats() {
+  const std::string path = recentBooks.empty() ? std::string{} : recentBooks[0].path;
+  DashboardTheme::loadHomeStats(path, static_cast<float>(currentBookProgress));
+}
+
+void HomeActivity::loopDashboard() {
+  if (dashboardMenuOpen) {
+    const int count = getMenuItemCount() - static_cast<int>(recentBooks.size());
+    buttonNavigator.onNext([this, count] {
+      dashboardMenuIndex = ButtonNavigator::nextIndex(dashboardMenuIndex, count);
+      requestUpdate();
+    });
+    buttonNavigator.onPrevious([this, count] {
+      dashboardMenuIndex = ButtonNavigator::previousIndex(dashboardMenuIndex, count);
+      requestUpdate();
+    });
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+      dashboardMenuOpen = false;
+      requestUpdate();
+    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      activateMenuItem(indexToMenuItem(dashboardMenuIndex, hasLibrarySlot()));
+    }
+    return;
+  }
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    dashboardMenuOpen = true;
+    dashboardMenuIndex = 0;
+    requestUpdate();
+  } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    onFileBrowserOpen();
+  } else if (mappedInput.wasReleased(MappedInputManager::Button::Left)) {
+    onSettingsOpen();
+  } else if (mappedInput.wasReleased(MappedInputManager::Button::Right) && !recentBooks.empty()) {
+    onSelectBook(recentBooks[0].path);
+  }
+}
+
+void HomeActivity::renderDashboard(const bool scrubbing) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int pageWidth = renderer.getScreenWidth();
+  const int pageHeight = renderer.getScreenHeight();
+  const Rect header{0, metrics.topPadding, pageWidth, metrics.homeTopPadding - metrics.topPadding};
+  const auto refresh = scrubbing ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH;
+
+  if (dashboardMenuOpen) {
+    renderer.clearScreen();
+    GUI.drawHeader(renderer, header, nullptr, nullptr, false);
+    std::vector<const char*> items;
+    std::vector<UIIcon> icons;
+    buildMenu(items, icons);
+    GUI.drawButtonMenu(
+        renderer, Rect{0, metrics.homeTopPadding, pageWidth, pageHeight - metrics.homeTopPadding},
+        static_cast<int>(items.size()), dashboardMenuIndex, [&items](int index) { return std::string(items[index]); },
+        [&icons](int index) { return icons[index]; });
+    const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+    // The cover snapshot was taken over a different frame.
+    coverRendered = false;
+    renderer.displayBuffer(refresh);
+    return;
+  }
+
+  renderer.clearScreen();
+  bool bufferRestored = coverRendered && coverBufferStored && restoreCoverBuffer();
+  // CrossInk's battery sits 16 px further right and 2 px higher than Matcha's header puts it.
+  GUI.drawHeader(renderer, Rect{header.x + 16, header.y - 2, header.width, header.height}, nullptr, nullptr, false);
+  coverRectX = 0;
+  coverRectY = metrics.homeTopPadding;
+  coverRectW = pageWidth;
+  coverRectH = metrics.homeCoverTileHeight;
+  GUI.drawRecentBookCover(renderer, Rect{0, metrics.homeTopPadding, pageWidth, metrics.homeCoverTileHeight},
+                          recentBooks, selectorIndex, coverRendered, coverBufferStored, bufferRestored,
+                          std::bind(&HomeActivity::storeCoverBuffer, this), currentBookProgress);
+  const auto labels = mappedInput.mapLabels(tr(STR_DASH_MENU), tr(STR_DASH_BROWSE), tr(STR_DASH_SETTINGS),
+                                            recentBooks.empty() ? "" : tr(STR_DASH_READ));
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  renderer.displayBuffer(refresh);
+  armScrub();
+  if (!firstRenderDone) {
+    firstRenderDone = true;
+    requestUpdate();
+  }
+}
+
+void HomeActivity::buildMenu(std::vector<const char*>& items, std::vector<UIIcon>& icons) const {
+  items = {tr(STR_MENU_RECENT_BOOKS), tr(STR_BROWSE_FILES), tr(STR_FILE_TRANSFER), tr(STR_STATS),
+           tr(STR_SETTINGS_TITLE)};
+  icons = {Library, Folder, Transfer, Stats, Settings};
+  // One slot for network catalogs: the plugin list when any plugin is installed (it lists the
+  // OPDS servers too), the OPDS browser alone otherwise.
+  if (hasLibrarySlot()) {
+    items.insert(items.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
+    icons.insert(icons.begin() + 2, hasPlugins ? Plugins : Library);
+  }
+}
+
+void HomeActivity::activateMenuItem(const HomeMenuItem item) {
+  switch (item) {
+    case HomeMenuItem::FILE_BROWSER:
+      onFileBrowserOpen();
+      break;
+    case HomeMenuItem::LIBRARY:
+      onLibraryOpen();
+      break;
+    case HomeMenuItem::OPDS_BROWSER:  // the library slot
+      hasPlugins ? onPluginsOpen() : onOpdsBrowserOpen();
+      break;
+    case HomeMenuItem::FILE_TRANSFER:
+      onFileTransferOpen();
+      break;
+    case HomeMenuItem::READING_STATS:
+      onStatsOpen();
+      break;
+    case HomeMenuItem::SETTINGS_MENU:
+      onSettingsOpen();
+      break;
+    default:
+      break;
+  }
 }
 
 void HomeActivity::onFileBrowserOpen() { activityManager.goToFileBrowser(); }

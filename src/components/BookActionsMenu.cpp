@@ -1,5 +1,6 @@
 #include "BookActionsMenu.h"
 
+#include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -9,6 +10,8 @@
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "activities/home/BookStatsActivity.h"
+#include "activities/reader/BookReadingStats.h"
+#include "activities/reader/GlobalReadingStats.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/StatsWidgets.h"
 #include "util/BookProgress.h"
@@ -59,6 +62,26 @@ void recordFinished(const std::string& path, const bool unfinished) {
     BookStats stats;
     BookStats::recordFinish(path.c_str(), today.year, today.month, today.day, true, stats);
   }
+  // CrossInk's stats (Dashboard) follow too, as its own mark finished / unread does.
+  const std::string statsDir = BookReadingStats::dirForBook(path);
+  BookReadingStats inkStats = BookReadingStats::load(statsDir);
+  if (inkStats.isCompleted != unfinished) return;
+  auto inkGlobal = makeUniqueNoThrow<GlobalReadingStats>();
+  if (!inkGlobal) return;
+  *inkGlobal = GlobalReadingStats::load();
+  inkStats.isCompleted = !unfinished;
+  if (!unfinished && !inkStats.finishedDateManual && today.year >= 2020) {
+    inkStats.finishedDate = {today.year, today.month, today.day};
+  }
+  if (!unfinished) inkStats.estimatedTimeLeftSeconds = 0;
+  if (!unfinished) {
+    inkGlobal->completedBooks++;
+  } else if (inkGlobal->completedBooks > 0) {
+    inkGlobal->completedBooks--;
+  }
+  Storage.mkdir(statsDir.c_str());
+  inkStats.save(statsDir);
+  inkGlobal->save();
 }
 
 }  // namespace

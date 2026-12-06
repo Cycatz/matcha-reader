@@ -5,8 +5,8 @@
 #define NOTOSERIF_14_FONT_ID (-928381217)
 #define NOTOSERIF_16_FONT_ID (17214534)
 #define NOTOSERIF_18_FONT_ID (840051567)
-#define UI_10_FONT_ID (1322569422)
-#define UI_12_FONT_ID (1831230762)
+#define UI_10_FONT_ID (-163419678)
+#define UI_12_FONT_ID (-1341751087)
 #define SMALL_FONT_ID (1465627787)
 
 // Font ID 0 is reserved as the "not found" sentinel.

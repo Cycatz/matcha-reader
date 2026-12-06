@@ -485,6 +485,19 @@ http://scripts.sil.org/OFL
 Full terms: see the shared OFL 1.1 section at the end of this file.
 
 ========================================================================
+Inter
+Source: lib/EpdFont/builtinFonts/source/Inter
+========================================================================
+
+Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+Full terms: see the shared OFL 1.1 section at the end of this file.
+
+========================================================================
 Ubuntu and Ubuntu-Vietnamese
 Source: lib/EpdFont/builtinFonts/source/Ubuntu
 ========================================================================

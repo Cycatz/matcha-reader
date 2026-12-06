@@ -671,6 +671,26 @@ ChapterPosition EpubReaderActivity::chapterPosition() const {
   return {nextPageNumber, cachedChapterTotalPageCount};
 }
 
+// CrossInk's estimate: the rest of the book in bytes, over the bytes a page of this chapter holds.
+bool EpubReaderActivity::remainingBookPages(float& pages) const {
+  pages = 0.0f;
+  const ChapterPosition position = chapterPosition();
+  if (!epub || !position.hasTotal() || currentSpineIndex < 0 || currentSpineIndex >= epub->getSpineItemsCount()) {
+    return false;
+  }
+  const size_t bookSize = epub->getBookSize();
+  const size_t prevSize = currentSpineIndex >= 1 ? epub->getCumulativeSpineItemSize(currentSpineIndex - 1) : 0;
+  const size_t cumulativeSize = epub->getCumulativeSpineItemSize(currentSpineIndex);
+  if (bookSize == 0 || cumulativeSize <= prevSize) return false;
+  const float chapterSize = static_cast<float>(cumulativeSize - prevSize);
+  const float readBytes = static_cast<float>(prevSize) + position.chapterFraction() * chapterSize;
+  if (readBytes >= static_cast<float>(bookSize)) return false;
+  const float bytesPerPage = chapterSize / static_cast<float>(position.totalPages);
+  if (bytesPerPage <= 0.0f) return false;
+  pages = (static_cast<float>(bookSize) - readBytes) / bytesPerPage;
+  return pages > 0.0f;
+}
+
 int EpubReaderActivity::bookPercentFor(const ChapterPosition& position) const {
   if (!epub || epub->getBookSize() == 0 || !position.hasTotal()) return 0;
   // The page index can run past the chapter's estimated total while it is still

@@ -66,6 +66,13 @@ class HomeActivity final : public Activity {
   // Long-press menu on a cover (stats / read / unread / delete), shared with the Library grid.
   OptionPopup optionPopup;
   int currentBookProgress = -1;
+  // Dashboard theme: Home is one cover with stats; Back opens the menu as a full-screen list.
+  bool dashboard = false;
+  bool dashboardMenuOpen = false;
+  int dashboardMenuIndex = 0;
+  void loadDashboardStats();
+  void loopDashboard();
+  void renderDashboard(bool scrubbing);
   const HomeMenuItem initialMenuItem;
   const bool cleanInitialRefresh;
 
@@ -128,6 +135,8 @@ class HomeActivity final : public Activity {
   void onPluginsOpen();
 
   int getMenuItemCount() const;
+  void buildMenu(std::vector<const char*>& items, std::vector<UIIcon>& icons) const;
+  void activateMenuItem(HomeMenuItem item);
   bool storeCoverBuffer();    // Store frame buffer for cover image
   bool restoreCoverBuffer();  // Restore frame buffer from stored cover
   void freeCoverBuffer();     // Free the stored cover buffer

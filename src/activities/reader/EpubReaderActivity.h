@@ -83,6 +83,11 @@ class EpubReaderActivity final : public ReaderActivity {
     bool operator==(const ReaderPrefs&) const = default;
   };
   std::string paceFilePath() const override { return epub ? epub->getCachePath() + "/pace.bin" : std::string(); }
+  std::string statsDirPath() const override {
+    return epub ? BookReadingStats::dirForBook(epub->getPath()) : std::string();
+  }
+  bool remainingBookPages(float& pages) const override;
+  int statsChapterIndex() const override { return currentSpineIndex; }
   ReaderPrefs globalPrefsSnapshot;
   // Text profiles: a book reads with its script's profile (CrossPointSettings::textProfile).
   // latinTextProfile_ is the Latin profile as it was on open; openTextProfile_ the values the book

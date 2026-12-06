@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <limits>
 
 #include "BookStats.h"
 #include "CrossPointSettings.h"
@@ -54,6 +55,8 @@ std::unique_ptr<Activity> ReaderActivity::create(GfxRenderer& renderer, MappedIn
 void ReaderActivity::notePageTurn(const bool forward, const bool succeeded) {
   sessionReporter.noteTurn(forward, succeeded);
   paceForwardPending.store(forward && succeeded, std::memory_order_release);
+  // CrossInk times a page up to the key press, not to the next page's render.
+  if (succeeded) inkTurnAtMs.store(millis() | 1, std::memory_order_release);
 }
 
 // The one place every reader here reports a page reaching the panel -- horizontal and vertical
@@ -68,9 +71,11 @@ void ReaderActivity::markPageRendered() {
   const uint32_t now = millis();
   const bool forwardTurn = paceForwardPending.exchange(false, std::memory_order_acq_rel);
   if (!hasTextProgress()) {
+    recordInkPage(forwardTurn, -1);
     paceHasAnchor = false;
     return;
   }
+  recordInkPage(forwardTurn, progressBp);
   if (forwardTurn && paceHasAnchor) {
     const uint32_t seconds = (now - paceAnchorMs) / 1000;
     if (seconds >= 2 && seconds <= 1800) readingPace.addPage(seconds, progressBp - paceAnchorBp);
@@ -108,6 +113,7 @@ void ReaderActivity::onEnter() {
   readingSessionStartMs = millis();
   enterPercent = loadOwnBookProgress(bookPath);
   onReaderEnter();
+  startInkStats();
   BookStats::recordOpen(bookPath.c_str());
   requestUpdate();
 }
@@ -172,6 +178,7 @@ void ReaderActivity::onExit() {
 void ReaderActivity::prepareForSleep() { flushReaderSession(); }
 
 void ReaderActivity::flushReaderSession() {
+  commitInkStats();
   sessionReporter.flush(bookPath, bookPath);
   const std::string pacePath = paceFilePath();
   if (!pacePath.empty()) readingPace.save(pacePath);
@@ -293,4 +300,184 @@ bool ReaderActivity::handleForcedRefresh() {
   }
   requestUpdate();
   return true;
+}
+
+// CrossInk's reading stats, with its thresholds (EpubReaderActivity in CrossInk 1.4): a page shown 2 s
+// or more counts as turned; its time counts as reading up to the idle limit; forward pages of 2 s up to
+// that limit feed the pace, except the first after an open, a jump or a back turn.
+namespace {
+constexpr uint32_t INK_MIN_PAGE_MS = 2000;
+constexpr uint32_t INK_MIN_PACE_SECONDS = 2;
+constexpr uint32_t INK_IDLE_SECONDS = 5 * 60;  // CrossInk's default idle threshold
+constexpr uint16_t INK_MIN_STORED_PACE_SAMPLES = 3;
+constexpr uint16_t INK_MIN_SESSION_PACE_SAMPLES = 10;
+constexpr uint16_t INK_SLOWER_RECOVERY_SAMPLES = 10;
+constexpr uint32_t INK_SLOWER_RECOVERY_PERCENT = 110;
+constexpr uint16_t INK_FASTER_RECOVERY_SAMPLES = 15;
+constexpr uint32_t INK_FASTER_RECOVERY_PERCENT = 90;
+constexpr uint32_t INK_PROGRESS_FLOOR_PERCENT = 90;
+
+uint32_t addCapped(const uint32_t a, const uint32_t b) {
+  return a > std::numeric_limits<uint32_t>::max() - b ? std::numeric_limits<uint32_t>::max() : a + b;
+}
+}  // namespace
+
+void ReaderActivity::startInkStats() {
+  std::lock_guard<std::mutex> lock(inkStatsMutex);
+  inkStatsDir = statsDirPath();
+  if (inkStatsDir.empty()) return;
+  inkBook = BookReadingStats::load(inkStatsDir);
+  inkGlobal = GlobalReadingStats::load();
+  inkHasSessionStart = getCurrentLocalReadingStatsDateTime(inkSessionStart);
+  inkPaceWarmup = true;
+  inkPageShownMs = 0;
+  inkPageProgressBp = -1;
+  inkSessionSeconds = 0;
+  inkPaceSampleSeconds = 0;
+  inkPaceSampleCount = 0;
+}
+
+bool ReaderActivity::inkPaceSeconds(uint16_t& seconds) const {
+  if (inkPaceSampleCount >= INK_MIN_SESSION_PACE_SAMPLES && inkPaceSampleSeconds > 0) {
+    const uint32_t avg = (inkPaceSampleSeconds + inkPaceSampleCount / 2) / inkPaceSampleCount;
+    seconds = static_cast<uint16_t>(std::min<uint32_t>(avg, UINT16_MAX));
+    return seconds > 0;
+  }
+  if (inkBook.avgSecondsPerForwardPage > 0 && inkBook.paceSampleCount >= INK_MIN_STORED_PACE_SAMPLES) {
+    seconds = inkBook.avgSecondsPerForwardPage;
+    return true;
+  }
+  seconds = 0;
+  return false;
+}
+
+// Render task, once per page that reaches the panel.
+void ReaderActivity::recordInkPage(const bool forwardTurn, const int progressBp) {
+  std::lock_guard<std::mutex> lock(inkStatsMutex);
+  if (inkStatsDir.empty()) return;
+  const uint32_t now = millis();
+  const uint32_t turnAt = inkTurnAtMs.exchange(0, std::memory_order_acq_rel);
+  const int chapter = statsChapterIndex();
+  // The same page drawn again (a menu closed, a refresh, a status update): it is still being read.
+  if (!forwardTurn && turnAt == 0 && inkPageShownMs != 0 && progressBp == inkPageProgressBp &&
+      chapter == inkPageChapter) {
+    return;
+  }
+  const bool leftChapter = chapter != inkPageChapter;
+  if (inkPageShownMs != 0) {
+    const uint32_t end = turnAt != 0 && turnAt - inkPageShownMs <= now - inkPageShownMs ? turnAt : now;
+    const uint32_t elapsedMs = end - inkPageShownMs;
+    const uint32_t seconds = elapsedMs / 1000;
+    if (seconds > 0 && seconds <= INK_IDLE_SECONDS) inkSessionSeconds = addCapped(inkSessionSeconds, seconds);
+    if (forwardTurn && elapsedMs >= INK_MIN_PAGE_MS) {
+      if (leftChapter) {
+        // No sample; the warmup still waits for the next one.
+      } else if (inkPaceWarmup) {
+        inkPaceWarmup = false;
+      } else if (seconds >= INK_MIN_PACE_SECONDS && seconds <= INK_IDLE_SECONDS) {
+        if (inkPaceSampleCount < UINT16_MAX) {
+          inkPaceSampleSeconds = addCapped(inkPaceSampleSeconds, seconds);
+          inkPaceSampleCount++;
+        }
+        inkBook.recordForwardPageRead(seconds);
+        // A session pace well off the stored one replaces it, as in CrossInk.
+        uint16_t sessionAvg = 0;
+        if (inkBook.avgSecondsPerForwardPage > 0 && inkPaceSampleCount >= INK_MIN_SESSION_PACE_SAMPLES &&
+            inkPaceSeconds(sessionAvg)) {
+          const uint32_t stored = inkBook.avgSecondsPerForwardPage;
+          if ((inkPaceSampleCount >= INK_SLOWER_RECOVERY_SAMPLES &&
+               sessionAvg >= (stored * INK_SLOWER_RECOVERY_PERCENT + 99) / 100) ||
+              (inkPaceSampleCount >= INK_FASTER_RECOVERY_SAMPLES &&
+               sessionAvg <= stored * INK_FASTER_RECOVERY_PERCENT / 100)) {
+            inkBook.avgSecondsPerForwardPage = sessionAvg;
+          }
+        }
+      }
+      inkBook.totalPagesTurned++;
+      inkGlobal.totalPagesTurned++;
+    }
+  }
+  // A page reached without a forward turn (back, a jump, a relayout): its next sample is skipped.
+  if (!forwardTurn) inkPaceWarmup = true;
+  inkPageProgressBp = progressBp;
+  inkPageChapter = chapter;
+  inkPageShownMs = now == 0 ? 1 : now;
+}
+
+bool ReaderActivity::inkTimeLeftSeconds(const float pages, const int bp, uint32_t& seconds) const {
+  seconds = 0;
+  uint16_t pace = 0;
+  if (!inkPaceSeconds(pace)) return false;
+  uint32_t paceEstimate = 0;
+  if (pages > 0.0f) {
+    paceEstimate = static_cast<uint32_t>(std::min(pages * pace + 0.5f, 4294967040.0f));
+  }
+  // From the reading time so far and the share of the book read.
+  uint32_t progressEstimate = 0;
+  if (bp > 0 && bp < 10000 && inkBook.totalReadingSeconds >= 120) {
+    const float progress = static_cast<float>(bp) / 10000.0f;
+    const float estimate = static_cast<float>(inkBook.totalReadingSeconds) * (1.0f - progress) / progress;
+    progressEstimate = static_cast<uint32_t>(std::min(estimate + 0.5f, 4294967040.0f));
+  }
+  if (paceEstimate == 0) {
+    seconds = progressEstimate;
+  } else if (progressEstimate > 0) {
+    const uint32_t floorSeconds = static_cast<uint32_t>(std::min<uint64_t>(
+        (static_cast<uint64_t>(progressEstimate) * INK_PROGRESS_FLOOR_PERCENT + 99) / 100, UINT32_MAX));
+    seconds = std::max(paceEstimate, floorSeconds);
+  } else {
+    seconds = paceEstimate;
+  }
+  return seconds > 0;
+}
+
+// Loop task: on exit, before sleep and before a sync. Commits the session so far, as CrossInk does on
+// exit; a later call starts from zero, so nothing is counted twice.
+void ReaderActivity::commitInkStats() {
+  if (!hasBook()) return;
+  // Read before the stats lock: the render task takes that lock while it may hold the book.
+  const bool atEnd = isAtEndOfBook();
+  const int bp = hasTextProgress() ? getProgressBasisPoints() : -1;
+  float pagesLeft = 0.0f;
+  if (!remainingBookPages(pagesLeft)) pagesLeft = 0.0f;
+  std::lock_guard<std::mutex> lock(inkStatsMutex);
+  if (inkStatsDir.empty()) return;
+  if (inkPageShownMs != 0) {
+    const uint32_t seconds = (millis() - inkPageShownMs) / 1000;
+    if (seconds > 0 && seconds <= INK_IDLE_SECONDS) inkSessionSeconds = addCapped(inkSessionSeconds, seconds);
+    inkPageShownMs = millis() | 1;
+  }
+  const uint32_t elapsed = inkSessionSeconds;
+  // Under 1 min is not a session; under 10 s is not reading time.
+  if (elapsed >= 60) {
+    inkBook.sessionCount++;
+    inkGlobal.totalSessions++;
+  }
+  if (elapsed >= 10) {
+    inkBook.totalReadingSeconds = addCapped(inkBook.totalReadingSeconds, elapsed);
+    inkGlobal.totalReadingSeconds = addCapped(inkGlobal.totalReadingSeconds, elapsed);
+    if (inkHasSessionStart) {
+      inkBook.recordReadingSpan(inkSessionStart, elapsed);
+      inkGlobal.recordReadingSpan(inkSessionStart, elapsed);
+      if (elapsed >= 120 && !inkBook.startDateManual && !inkBook.startDate.isValid()) {
+        inkBook.startDate = inkSessionStart.date;
+      }
+    }
+  }
+  // Matcha finishes a book by reaching its end; CrossInk asks there. Either way it counts once.
+  if (atEnd && !inkBook.isCompleted) {
+    inkBook.isCompleted = true;
+    ReadingStatsDateTime now;
+    if (!inkBook.finishedDateManual && getCurrentLocalReadingStatsDateTime(now)) inkBook.finishedDate = now.date;
+    inkGlobal.completedBooks++;
+  }
+  uint32_t timeLeft = 0;
+  inkBook.estimatedTimeLeftSeconds = !inkBook.isCompleted && inkTimeLeftSeconds(pagesLeft, bp, timeLeft) ? timeLeft : 0;
+  Storage.mkdir(inkStatsDir.c_str());
+  inkBook.save(inkStatsDir);
+  inkGlobal.save();
+  inkSessionSeconds = 0;
+  inkPaceSampleSeconds = 0;
+  inkPaceSampleCount = 0;
+  inkHasSessionStart = getCurrentLocalReadingStatsDateTime(inkSessionStart);
 }

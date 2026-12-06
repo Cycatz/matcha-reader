@@ -2,9 +2,12 @@
 
 #include <atomic>
 #include <memory>
+#include <mutex>
 #include <string>
 
+#include "BookReadingStats.h"
 #include "EndOfBookOptions.h"
+#include "GlobalReadingStats.h"
 #include "ReaderSessionReporter.h"
 #include "ReadingPace.h"
 #include "activities/Activity.h"
@@ -28,6 +31,15 @@ class ReaderActivity : public Activity {
   uint32_t paceAnchorMs = 0;
   int paceAnchorBp = 0;
   bool paceHasAnchor = false;
+  // CrossInk's reading stats (the Dashboard theme shows them): per book in stats_v5.bin under
+  // statsDirPath(), all books in /.crosspoint/global_stats.bin. Same files and rules as CrossInk,
+  // so stats it wrote carry over. Fed in markPageRendered(), saved with the session. Matcha's
+  // Insights keep their own records.
+  virtual std::string statsDirPath() const { return {}; }
+  // Pages left in the book at the current layout, for the time-left estimate; false when unknown.
+  virtual bool remainingBookPages(float& /*pages*/) const { return false; }
+  // The chapter on screen; CrossInk takes no pace sample from a turn into another chapter.
+  virtual int statsChapterIndex() const { return -1; }
   std::atomic<bool> pageRendered{false};
   bool bookRemembered = false;
   void markPageRendered();
@@ -119,4 +131,24 @@ class ReaderActivity : public Activity {
   unsigned long readingSessionStartMs = 0;
   int enterPercent = -1;  // the book's saved progress when it was opened
   bool syncedPositionOffered = false;
+
+  void startInkStats();
+  void recordInkPage(bool forwardTurn, int progressBp);
+  void commitInkStats();
+  bool inkPaceSeconds(uint16_t& seconds) const;
+  bool inkTimeLeftSeconds(float pagesLeft, int progressBp, uint32_t& seconds) const;
+  std::mutex inkStatsMutex;
+  std::string inkStatsDir;  // empty: this reader keeps no stats
+  BookReadingStats inkBook;
+  GlobalReadingStats inkGlobal;
+  ReadingStatsDateTime inkSessionStart;
+  bool inkHasSessionStart = false;
+  bool inkPaceWarmup = true;
+  uint32_t inkPageShownMs = 0;           // 0: no page on screen being timed
+  std::atomic<uint32_t> inkTurnAtMs{0};  // when the turn that left the page was pressed; 0: none
+  int inkPageProgressBp = -1;
+  int inkPageChapter = -1;
+  uint32_t inkSessionSeconds = 0;
+  uint32_t inkPaceSampleSeconds = 0;
+  uint16_t inkPaceSampleCount = 0;
 };

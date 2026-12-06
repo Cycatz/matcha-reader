@@ -21,6 +21,7 @@
 #include "components/CoverGridHomeUi.h"
 #include "components/icons/cover.h"
 #include "components/themes/BaseTheme.h"
+#include "components/themes/dashboard/DashboardTheme.h"
 #include "components/themes/lyra/Lyra3CoversTheme.h"
 #include "components/themes/lyra/LyraTheme.h"
 #include "components/themes/roundedraff/RoundedRaffTheme.h"
@@ -79,6 +80,11 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
       LOG_DBG("UI", "Using Lyra 3 Covers theme");
       currentTheme = std::make_unique<Lyra3CoversTheme>();
       currentMetrics = &Lyra3CoversMetrics::values;
+      break;
+    case CrossPointSettings::UI_THEME::DASHBOARD:
+      LOG_DBG("UI", "Using Dashboard theme");
+      currentTheme = std::make_unique<DashboardTheme>();
+      currentMetrics = &DashboardMetrics::values;
       break;
   }
   metricsValid = false;

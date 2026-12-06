@@ -32,10 +32,13 @@
 #include "CrossPointState.h"
 #include "GrayLogo.h"
 #include "ReadingStatsStore.h"
+#include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
+#include "activities/home/EpubProgressUtil.h"
 #include "activities/reader/ReaderUtils.h"
 #include "components/StatsWidgets.h"
 #include "components/UITheme.h"
+#include "components/themes/dashboard/DashboardTheme.h"
 #include "fontIds.h"
 #include "images/DeparturesType.h"
 #include "images/MoonIcon.h"
@@ -768,6 +771,8 @@ void SleepActivity::onEnter() {
       return renderBlankSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::STATS):
       return renderDeparturesSleepScreen();
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP):
+      return renderDashboardSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM):
       return renderCustomSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::COVER):
@@ -1169,6 +1174,41 @@ void SleepActivity::renderCoverSleepScreen() const {
   }
 
   return (this->*renderNoCoverSleepScreen)();
+}
+
+// The Dashboard home layout on black, for the book last open.
+void SleepActivity::renderDashboardSleepScreen() const {
+  const std::string& path = APP_STATE.openEpubPath;
+  if (path.empty() || !FsHelpers::hasReflowableBookExtension(path)) return renderDefaultSleepScreen();
+
+  RecentBook book;
+  book.path = path;
+  int progress = -1;
+  {
+    Epub epub(path, "/.crosspoint");
+    if (epub.load(true, true)) {
+      book.title = epub.getTitle();
+      book.author = epub.getAuthor();
+      if (!FsHelpers::hasCompleteBmp("SLP", epub.getThumbBmpPath(DashboardMetrics::coverImageHeight))) {
+        epub.generateThumbBmp(DashboardMetrics::coverImageHeight);
+      }
+      book.coverBmpPath = epub.getThumbBmpPath();
+    }
+    progress = EpubProgress::percentFromCache(epub.getCachePath(), "SLP");
+  }
+  for (const RecentBook& recent : RECENT_BOOKS.getBooks()) {
+    if (recent.path == path && !recent.title.empty()) {
+      book.title = recent.title;
+      book.author = recent.author;
+      break;
+    }
+  }
+  releaseSdFontCachesForDecode(renderer);
+  auto stats = makeUniqueNoThrow<DashboardStats>();
+  if (!stats) return renderDefaultSleepScreen();
+  stats->load(path, static_cast<float>(progress));
+  DashboardTheme::drawSleepScreen(renderer, book, *stats);
+  renderer.displayBuffer(kSleepClean);
 }
 
 void SleepActivity::renderLastScreenSleepScreen() const {

@@ -80,6 +80,7 @@ class XtcReaderActivity final : public ReaderActivity {
   bool writeSyncedPosition() override;
   int syncedPositionPercent() override;
   bool isAtEndOfBook() const override;
+  std::string statsDirPath() const override { return xtc ? xtc->getCachePath() : std::string(); }
   void onReturnFromEndOfBook() override;
 
  public:

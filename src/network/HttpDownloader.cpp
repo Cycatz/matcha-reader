@@ -165,7 +165,7 @@ bool HttpDownloader::fetchUrl(const std::string& url, const DataCallback& onData
 }
 
 bool HttpDownloader::postForm(const std::string& url, const std::string& formBody, std::string& outResponse,
-                              int* statusOut) {
+                              int* statusOut, const std::vector<Header>& headers) {
   WifiPowerSaveGuard psGuard;
   outResponse.clear();
   freeink::SecureHttpClient http;
@@ -175,6 +175,7 @@ bool HttpDownloader::postForm(const std::string& url, const std::string& formBod
     return false;
   }
   applyCommonClientSetup(http);
+  for (const auto& h : headers) http.addHeader(h.first, h.second);
   http.addHeader("Content-Type", "application/x-www-form-urlencoded");
   LOG_DBG("HTTP", "wolfSSL POST: %s", url.c_str());
   const int status = http.sendRequest("POST", reinterpret_cast<const uint8_t*>(formBody.data()), formBody.size(),

@@ -31,12 +31,39 @@ constexpr unsigned long PACKET_WAIT_US = 2000;
 // The reader stays awake and polls without the loop delay only this long after the last byte.
 constexpr unsigned long ACTIVE_AFTER_BYTES_MS = 2 * 60 * 1000;
 
+// The timing of the last file written, printed when the cable is handed back to the log.
+char lastWriteStats[120] = "";
+
 // The SD card through HalStorage.
 class HalFileStore final : public usbtransfer::FileStore {
  public:
-  bool openWrite(const char* path) override { return Storage.openFileForWrite("USBX", path, file); }
-  bool write(const uint8_t* data, size_t len) override { return file.write(data, len) == len; }
-  bool closeWrite() override { return file.close(); }
+  bool openWrite(const char* path) override {
+    writeUs = 0;
+    writtenBytes = 0;
+    openedMs = millis();
+    return Storage.openFileForWrite("USBX", path, file);
+  }
+  bool write(const uint8_t* data, size_t len) override {
+    const unsigned long t = micros();
+    const bool ok = file.write(data, len) == len;
+    writeUs += micros() - t;
+    writtenBytes += len;
+    return ok;
+  }
+  bool closeWrite() override {
+    const unsigned long t = micros();
+    const bool ok = file.close();
+    writeUs += micros() - t;
+    // Where the time of a transfer goes: the SD card's share against the whole file.
+    const unsigned long totalMs = millis() - openedMs;
+    // The log is muted while the link owns the cable, so keep the line for onExit to print.
+    snprintf(lastWriteStats, sizeof(lastWriteStats),
+             "wrote %u bytes: SD %lu ms (%lu KB/s), whole file %lu ms (%lu KB/s)",
+             static_cast<unsigned>(writtenBytes), writeUs / 1000,
+             writeUs ? static_cast<unsigned long>(writtenBytes * 1000ULL / writeUs) : 0UL, totalMs,
+             totalMs ? static_cast<unsigned long>(writtenBytes / totalMs) : 0UL);
+    return ok;
+  }
   void remove(const char* path) override { Storage.remove(path); }
   bool exists(const char* path) override { return Storage.exists(path); }
   bool isDirectory(const char* path) override {
@@ -70,6 +97,9 @@ class HalFileStore final : public usbtransfer::FileStore {
  private:
   HalFile file;
   HalFile dir;
+  unsigned long writeUs = 0;
+  unsigned long openedMs = 0;
+  size_t writtenBytes = 0;
 };
 
 class SerialSink final : public usbtransfer::FrameSink {
@@ -123,6 +153,7 @@ void UsbTransferActivity::onExit() {
     link->session.abortFile();
     link.reset();
     LOG_INF("USBX", "USB Transfer closed");
+    if (lastWriteStats[0]) LOG_INF("USBX", "%s", lastWriteStats);
   }
   Activity::onExit();
 }

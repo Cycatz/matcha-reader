@@ -159,6 +159,8 @@ TEST(UsbTransfer, PathRules) {
   EXPECT_EQ(check("/a\\b"), PathCheck::Invalid);
   EXPECT_EQ(check("/a\nb"), PathCheck::Invalid);
   EXPECT_EQ(check("/System Volume Information/x"), PathCheck::Protected);
+  EXPECT_EQ(check("/system volume information/x"), PathCheck::Protected);
+  EXPECT_EQ(check("/xtcache/a.bin"), PathCheck::Protected);
   EXPECT_EQ(check("/.crosspoint/wifi.json"), PathCheck::Protected);
   EXPECT_EQ(check("/.CROSSPOINT/WIFI.JSON"), PathCheck::Protected);
   EXPECT_EQ(check("/.crosspoint"), PathCheck::Ok);  // its folder; only the stores are refused
@@ -276,6 +278,7 @@ TEST(UsbTransfer, ListPagesEntriesAndHidesSystemFolders) {
   Fixture f;
   f.hello();
   f.store.listing.push_back({"System Volume Information", {0, true}});
+  f.store.listing.push_back({"XTCACHE", {0, true}});
   for (int i = 0; i < 40; i++)
     f.store.listing.push_back({"book-" + std::string(40, 'x') + std::to_string(i), {1000u + i, false}});
   f.store.listing.push_back({"sub", {0, true}});

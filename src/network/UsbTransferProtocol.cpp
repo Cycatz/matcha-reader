@@ -1,6 +1,7 @@
 #include "UsbTransferProtocol.h"
 
 #include <HiddenItems.h>
+#include <strings.h>
 
 #include <cstdio>
 #include <cstring>
@@ -31,6 +32,14 @@ uint32_t getU32(const uint8_t* p) {
 
 bool segmentIs(const char* seg, size_t len, const char* name) {
   return strlen(name) == len && memcmp(seg, name, len) == 0;
+}
+
+// FAT names ignore case, so "/xtcache" is the same folder as "/XTCache".
+bool isHiddenName(const char* seg, size_t len) {
+  for (const char* hidden : FsHelpers::HIDDEN_ITEMS) {
+    if (strlen(hidden) == len && strncasecmp(seg, hidden, len) == 0) return true;
+  }
+  return false;
 }
 }  // namespace
 
@@ -102,9 +111,7 @@ PathCheck checkPath(const char* path, const size_t len, const bool allowRoot) {
     const size_t segLen = (end ? static_cast<size_t>(end - path) : len) - start;
     const char* seg = path + start;
     if (segLen == 0 || segmentIs(seg, segLen, ".") || segmentIs(seg, segLen, "..")) return PathCheck::Invalid;
-    for (const char* hidden : FsHelpers::HIDDEN_ITEMS) {
-      if (segmentIs(seg, segLen, hidden)) return PathCheck::Protected;
-    }
+    if (isHiddenName(seg, segLen)) return PathCheck::Protected;
     start += segLen + 1;
   }
   char terminated[MAX_PATH + 1];
@@ -321,10 +328,11 @@ void Session::onEnd(uint8_t seq, const uint8_t* payload, uint16_t len) {
     replyErr(seq, ErrorCode::Io, "cannot replace file");
     return;
   }
-  store.fileWritten(path);
   filesDone_++;
   status_ = Status::Connected;
+  // Reply first: clearing a book's cache can take longer than the host waits for a reply.
   replyOk(seq);
+  store.fileWritten(path);
 }
 
 void Session::onMkdir(uint8_t seq, const uint8_t* payload, uint16_t len) {
@@ -359,9 +367,7 @@ void Session::onList(uint8_t seq, const uint8_t* payload, uint16_t len) {
   uint32_t size = 0;
   bool isDir = false;
   while (store.nextEntry(name, sizeof(name), size, isDir)) {
-    bool hidden = false;
-    for (const char* h : FsHelpers::HIDDEN_ITEMS) hidden = hidden || strcmp(name, h) == 0;
-    if (hidden) continue;
+    if (isHiddenName(name, strlen(name))) continue;
     if (index++ < start) continue;
     const size_t nameLen = strnlen(name, 255);
     if (used + 6 + nameLen > LIST_PAGE_BYTES + 1) {

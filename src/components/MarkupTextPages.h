@@ -20,17 +20,21 @@ class MarkupTextPages {
   void draw(const GfxRenderer& renderer, int fontId, int x, int y, const std::string& text, int page) const;
 
  private:
+  // Packed small: a reply of a few KB has about one run per word. Offsets are 16-bit, so layout()
+  // reads at most MAX_TEXT_BYTES of the text.
+  static constexpr size_t MAX_TEXT_BYTES = UINT16_MAX;
   struct Run {
-    uint32_t start;
-    uint16_t len;
+    uint16_t start;
     int16_t x;
+    uint8_t len;  // at most MAX_RUN_BYTES
     bool bold;
   };
   struct Line {
-    uint32_t firstRun;
+    uint16_t firstRun;
     uint16_t runCount;
     bool bullet;  // draws the bullet mark before the first run
   };
+  static_assert(sizeof(Run) == 6, "Run is sized for many per reply");
   std::vector<Run> runs;
   std::vector<Line> lines;
   int linesPerPage = 1;

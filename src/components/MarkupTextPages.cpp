@@ -6,8 +6,9 @@
 #include <cstring>
 
 namespace {
-// Longest span measured or drawn at once; wrapped runs stay far below it.
+// Longest span measured or drawn at once; wrapped runs stay far below it. Fits Run::len.
 constexpr size_t MAX_RUN_BYTES = 191;
+static_assert(MAX_RUN_BYTES <= UINT8_MAX, "Run::len is 8-bit");
 
 int measure(const GfxRenderer& renderer, const int fontId, const char* text, size_t len, const bool bold) {
   char buf[MAX_RUN_BYTES + 1];
@@ -41,17 +42,17 @@ void MarkupTextPages::layout(const GfxRenderer& renderer, const int fontId, cons
   bulletIndent = std::max(12, lineHeight * 3 / 4);
 
   const char* s = text.c_str();
-  const uint32_t n = static_cast<uint32_t>(text.size());
+  const uint32_t n = static_cast<uint32_t>(std::min(text.size(), MAX_TEXT_BYTES));
 
   int curX = 0;
   int indent = 0;
   const auto newLine = [&](const int lineIndent, const bool bullet) {
-    lines.push_back({static_cast<uint32_t>(runs.size()), 0, bullet});
+    lines.push_back({static_cast<uint16_t>(runs.size()), 0, bullet});
     indent = lineIndent;
     curX = lineIndent;
   };
   const auto addRun = [&](const uint32_t start, const uint32_t len, const int x, const int w, const bool bold) {
-    runs.push_back({start, static_cast<uint16_t>(len), static_cast<int16_t>(x), bold});
+    runs.push_back({static_cast<uint16_t>(start), static_cast<int16_t>(x), static_cast<uint8_t>(len), bold});
     lines.back().runCount++;
     curX = x + w;
   };
@@ -100,8 +101,7 @@ void MarkupTextPages::layout(const GfxRenderer& renderer, const int fontId, cons
         continue;
       }
       const uint32_t start = i;
-      while (i < b && !isSpace(s[i]) && !(s[i] == '*' && i + 1 < b && s[i + 1] == '*') &&
-             i - start < MAX_RUN_BYTES) {
+      while (i < b && !isSpace(s[i]) && !(s[i] == '*' && i + 1 < b && s[i + 1] == '*') && i - start < MAX_RUN_BYTES) {
         i++;
       }
       while (i - start > 1 && i < b && (s[i] & 0xC0) == 0x80) i--;
@@ -124,7 +124,7 @@ void MarkupTextPages::layout(const GfxRenderer& renderer, const int fontId, cons
     if (a == end) {
       // Blank line: ends the paragraph and leaves one empty line, never at the top.
       if (!lines.empty() && (lines.back().runCount > 0 || lines.back().bullet)) {
-        lines.push_back({static_cast<uint32_t>(runs.size()), 0, false});
+        lines.push_back({static_cast<uint16_t>(runs.size()), 0, false});
       }
       inParagraph = false;
       bold = false;

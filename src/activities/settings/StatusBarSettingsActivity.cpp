@@ -9,10 +9,10 @@
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
-#include "activities/reader/StableReferencePages.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
+#include "util/StableReferencePages.h"
 
 namespace fui = freeink::ui;
 

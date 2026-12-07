@@ -69,7 +69,6 @@
 #include "SdCardFont.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
-#include "StableReferencePages.h"
 #include "VerticalClipCells.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/reader/AiActivity.h"
@@ -87,6 +86,7 @@
 #include "util/PluginEvents.h"
 #include "util/RemoteProgress.h"
 #include "util/ScreenshotUtil.h"
+#include "util/StableReferencePages.h"
 #include "util/SyncedPosition.h"
 #include "util/TextProfiles.h"
 
@@ -573,6 +573,8 @@ void EpubReaderActivity::onReaderEnter() {
 
   epub->setupCacheDir();
   readingPace.load(paceFilePath());
+  // Before any layout: the status bar reserves its text lane only for items it can show.
+  StableReferencePages::loadForBook(*epub);
 
   // Per-book reader prefs: snapshot the global defaults, then pin this book's
   // saved settings if it has been opened before. Must run before orientation
@@ -5981,14 +5983,12 @@ void EpubReaderActivity::renderStatusBar() const {
   if (sb.timeLeftMode != CrossPointSettings::TIME_LEFT_HIDE && timeLeftSeconds < 0) {
     timeLeftSeconds = BaseTheme::TIME_LEFT_CALCULATING;
   }
-  // Checked even when hidden: the status bar settings offer the option only for books that have them.
-  const auto& referencePages = StableReferencePages::forBook(*epub, sb.showStablePageNumbers);
   uint32_t stablePage = 0;
   uint32_t stablePageCount = 0;
   if (sb.showStablePageNumbers && sectionPageCount > 0) {
-    referencePages.resolve(currentSpineIndex,
-                           static_cast<float>(sectionPage - 1) / static_cast<float>(sectionPageCount), stablePage,
-                           stablePageCount);
+    StableReferencePages::current().resolve(currentSpineIndex,
+                                            static_cast<float>(sectionPage - 1) / static_cast<float>(sectionPageCount),
+                                            stablePage, stablePageCount);
   }
   GUI.drawStatusBar(renderer, bookProgress, currentPage, pageCount, title, 0, textYOffset, true, currentPageBookmarked,
                     building, timeLeftSeconds, static_cast<int>(stablePage), static_cast<int>(stablePageCount));

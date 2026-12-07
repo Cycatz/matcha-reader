@@ -601,8 +601,8 @@ to that book only.
   device knows the time.
   - **Stable Page Numbers**: page numbers that stay the same whatever the font, size or margins, shown after the
     chapter page count (e.g. "8/32  120/540  75%"). Only books that carry CrossInk's page map
-    (`META-INF/x-locations.json` inside the EPUB) have them, so on the device the row shows only while the last book
-    you opened has them.
+    (`META-INF/x-locations.json` inside the EPUB, at most 64 KB) have them, so on the device the row shows only while
+    the last book you opened has them. A TXT or XTC book has none.
   - With the **Dashboard** theme the status bar looks the same as CrossInk's: battery, then time left, on the left,
     the title in the middle, and the page count and percent on the right. Time left reads like "45m" or "1h 20m", and
     "Calculating..." until enough pages have been timed. A bookmarked page shows a ribbon at the far left.

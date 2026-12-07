@@ -23,6 +23,7 @@
 #include "util/BookProgress.h"
 #include "util/PluginEvents.h"
 #include "util/RemoteProgress.h"
+#include "util/StableReferencePages.h"
 
 ReaderActivity::ReaderActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput,
                                std::string bookPath, const bool allowFastInitialRefresh)
@@ -105,6 +106,8 @@ void ReaderActivity::onEnter() {
   }
 
   sdFontSystem.ensureLoaded(renderer);
+  // Only an EPUB reader loads stable pages; any other book must not inherit the last one's.
+  StableReferencePages::clear();
   if (!loadBook()) {
     if (!handleLoadFailure()) finish();
     return;

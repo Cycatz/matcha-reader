@@ -18,6 +18,7 @@
 #include "fontIds.h"
 #include "util/ParagraphIndentMigration.h"
 #include "util/PluginLocations.h"
+#include "util/StableReferencePages.h"
 
 namespace {
 
@@ -488,7 +489,8 @@ CrossPointSettings::StatusBarSpec CrossPointSettings::statusBarSpec() const {
   StatusBarSpec spec;
   spec.showChapterPageCount = statusBarChapterPageCount != 0;
   spec.showBookProgressPercent = statusBarBookProgressPercentage != 0;
-  spec.showStablePageNumbers = stablePageNumbers != 0;
+  // Counted only for a book that has stable pages, so the text lane is not reserved for nothing.
+  spec.showStablePageNumbers = stablePageNumbers != 0 && StableReferencePages::lastBookHasPages();
   spec.titleMode = statusBarTitle;
   spec.showBattery = statusBarBattery != 0;
   spec.showBatteryPercent = hideBatteryPercentage == HIDE_NEVER;

@@ -161,15 +161,20 @@ bool SdCardFontSystem::supportsUiFont(const SdCardFontFamilyInfo& family) {
 }
 
 bool SdCardFontSystem::loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRenderer& renderer) {
-  // Three resident tables beside the reader font; keep room for a page build.
+  // Three resident tables beside the reader font; keep room for a page build. The largest free
+  // block matters as much as the total: the tables can split the heap so that a chapter's page
+  // buffers or a TLS session no longer find one block. 24 KB is an estimate, not a measurement.
   static constexpr uint32_t kMinFreeHeap = 50 * 1024;
+  static constexpr uint32_t kMinMaxAlloc = 24 * 1024;
   for (size_t i = 0; i < std::size(kUiFontSizes); ++i) {
     const auto& ui = kUiFontSizes[i];
     renderer.removeFont(ui.fontId);
     if (!uiCpfonts_.loadFamilyVariant(family, renderer, ui.pointSize, ui.fontId, builtinUiFonts_[i])) return false;
-    if (ESP.getFreeHeap() < kMinFreeHeap) {
-      LOG_ERR("SDFS", "Not enough heap for the UI font %s (%u free)", family.name.c_str(),
-              static_cast<unsigned>(ESP.getFreeHeap()));
+    const uint32_t freeHeap = ESP.getFreeHeap();
+    const uint32_t maxAlloc = ESP.getMaxAllocHeap();
+    if (freeHeap < kMinFreeHeap || maxAlloc < kMinMaxAlloc) {
+      LOG_ERR("SDFS", "Not enough heap for the UI font %s (%u free, %u largest block)", family.name.c_str(),
+              static_cast<unsigned>(freeHeap), static_cast<unsigned>(maxAlloc));
       return false;
     }
   }

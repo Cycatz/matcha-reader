@@ -262,6 +262,9 @@ class SdCardFontSystem {
   void lendCompanionToUiFonts(GfxRenderer& renderer, int sdFontId, uint8_t pointSize);
 
   // --- UI font from the card (Settings > Display > UI Font) ---
+  // While true, the three UI font ids point at uiCpfonts_'s tables, which stay resident beside the
+  // reader font until releaseAllResidentFonts() or applyUiFont(""). loadUiCpfonts() only keeps
+  // them when at least 50 KB of heap and a 24 KB block are left; otherwise the built-ins return.
   bool customUiFont() const { return activeUiFontName_[0] != '\0'; }
   bool loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRenderer& renderer);
   void restoreBuiltinUiFonts(GfxRenderer& renderer);

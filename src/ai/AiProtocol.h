@@ -41,6 +41,9 @@ struct Action {
   bool fromServer = false;
 };
 
+// Longest prompt kept per action; a longer one is cut on a UTF-8 boundary.
+constexpr size_t MAX_PROMPT_BYTES = 1024;
+
 void actionToJson(const Action& action, JsonObject out);
 // Appends up to `max` total entries; entries without a name are skipped.
 void actionsFromJson(JsonArrayConst in, std::vector<Action>& out, size_t max, bool fromServer);
@@ -49,8 +52,8 @@ constexpr const char* ACTIONS_CACHE_PATH = "/.crosspoint/ai_actions.json";
 constexpr size_t MAX_SERVER_ACTIONS = 24;
 // False when there is no cache yet (first use), so the caller fetches GET <base>/actions.
 bool loadCachedActions(std::vector<Action>& out);
-// Stores a server's "actions" array as the cache, replacing what was there.
-bool saveCachedActions(JsonArrayConst actions);
+// Stores a server's actions as the cache, replacing what was there.
+bool saveCachedActions(const std::vector<Action>& actions);
 
 // --- Context the reader saves for one Ask AI session ---
 // Small fields as JSON ({"book": {...}, "reading": {...}}); `device` is added at send time.
@@ -83,9 +86,13 @@ struct Reply {
   std::string text;
   std::string display;  // panel, fullscreen, toast or image
   std::string url;
+  // The reply's "actions" array, when it has one, for the caller to cache.
+  bool hasActions = false;
+  std::vector<Action> actions;
 };
-// False when the body is not a JSON object. Saves an "actions" array to the cache.
-bool parseReply(const std::string& body, Reply& out);
+// False when the body is not a JSON object. Consumes `body`: its buffer is reused for out.text,
+// so the reply text never needs a second block of the body's size.
+bool parseReply(std::string& body, Reply& out);
 
 // `url` against the server base: absolute URLs stay, "/x" keeps the base's origin, "x" is
 // appended to the base path.

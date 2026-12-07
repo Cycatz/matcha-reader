@@ -35,8 +35,11 @@ constexpr unsigned long QUICK_CONNECT_TIMEOUT_MS = 12000;
 constexpr unsigned long TOAST_MS = 3000;
 // The reply's text is read beside the book, so it gets the UI face with its CJK fallback.
 constexpr int TEXT_FONT_ID = UI_12_FONT_ID;
-// A reply larger than this is refused before it is parsed: the panel cannot page through more.
-constexpr size_t MAX_REPLY_BYTES = 16384;
+// A reply larger than this is refused while it is read. 8 KB is about ten panel pages; it bounds
+// the body buffer, the parsed document and the text's layout, which are all sized by it.
+constexpr size_t MAX_REPLY_BYTES = 8192;
+// Left free beside the reply buffer while the TLS session is still open.
+constexpr uint32_t REPLY_HEAP_RESERVE = 4096;
 
 std::string backgroundPath() { return sdsystem::path("ai_bg.bin"); }
 std::string imagePath() { return sdsystem::path("ai_image.bmp"); }
@@ -64,6 +67,56 @@ bool restoreBackground(const GfxRenderer& renderer) {
 
 std::string endpoint(const char* leaf) { return ai::resolveUrl(AI_SETTINGS.baseUrl, leaf); }
 
+void logHeap(const char* where) {
+  LOG_DBG("AI", "%s: free heap %u, max alloc %u", where, static_cast<unsigned>(ESP.getFreeHeap()),
+          static_cast<unsigned>(ESP.getMaxAllocHeap()));
+}
+
+void setupClient(freeink::SecureHttpClient& http, const uint32_t timeoutMs) {
+  http.setInsecure();
+  http.setTimeout(timeoutMs);
+  http.setUserAgent(HttpDownloader::USER_AGENT);
+}
+
+enum class ReplyRead { Ok, HttpStatus, TooLarge, NoMemory };
+
+// Sends the request and keeps a 200 reply's body in `out`, reserved once and never past
+// MAX_REPLY_BYTES. Any other status keeps no body: an error page (a CDN's can be large) is not
+// needed. A body over the cap, or one the heap has no block for, stops the read.
+ReplyRead readReply(freeink::SecureHttpClient& http, const char* method, const std::string& payload, std::string& out,
+                    int& code) {
+  out.clear();
+  ReplyRead result = ReplyRead::Ok;
+  bool reserved = false;
+  code = http.sendRequest(method, payload.empty() ? nullptr : reinterpret_cast<const uint8_t*>(payload.data()),
+                          payload.size(), [&](const uint8_t* data, const size_t len) {
+                            if (http.getStatus() != 200) return false;
+                            if (!reserved) {
+                              if (http.hasContentLength() && http.getContentLength() > MAX_REPLY_BYTES) {
+                                result = ReplyRead::TooLarge;
+                                return false;
+                              }
+                              const size_t want = http.hasContentLength() ? http.getContentLength() : MAX_REPLY_BYTES;
+                              // -fno-exceptions: a failed reserve() aborts, so check the block first.
+                              if (ESP.getMaxAllocHeap() < want + REPLY_HEAP_RESERVE) {
+                                result = ReplyRead::NoMemory;
+                                return false;
+                              }
+                              out.reserve(want);
+                              reserved = true;
+                            }
+                            if (out.size() + len > out.capacity() || out.size() + len > MAX_REPLY_BYTES) {
+                              result = ReplyRead::TooLarge;
+                              return false;
+                            }
+                            out.append(reinterpret_cast<const char*>(data), len);
+                            return true;
+                          });
+  if (result != ReplyRead::Ok) return result;
+  if (code != 200 || !http.responseComplete()) return ReplyRead::HttpStatus;
+  return ReplyRead::Ok;
+}
+
 std::string httpError(const int code) {
   std::string msg = tr(STR_AI_FAILED);
   if (code != 0) {
@@ -72,6 +125,22 @@ std::string httpError(const int code) {
     msg += buf;
   }
   return msg;
+}
+
+std::string readError(const ReplyRead read, const int code) {
+  switch (read) {
+    case ReplyRead::Ok:
+      return "";
+    case ReplyRead::HttpStatus:
+      return httpError(code);
+    case ReplyRead::TooLarge:
+      LOG_ERR("AI", "Reply larger than %u bytes", static_cast<unsigned>(MAX_REPLY_BYTES));
+      return tr(STR_AI_BAD_REPLY);
+    case ReplyRead::NoMemory:
+      LOG_ERR("AI", "No heap block for the reply");
+      return tr(STR_AI_LOW_MEMORY);
+  }
+  return tr(STR_AI_FAILED);
 }
 }  // namespace
 
@@ -236,6 +305,9 @@ void AiActivity::onWifiComplete(const bool success) {
   {
     RenderLock lock(*this);
     state = WORKING;
+    // The menu is not drawn again until a fetch reloads it; free it for the TLS handshake.
+    actions.clear();
+    actions.shrink_to_fit();
   }
   requestUpdateAndWait();
 
@@ -262,28 +334,33 @@ void AiActivity::onWifiComplete(const bool success) {
 bool AiActivity::fetchActions() {
   if (!tlsHeapOk()) return false;
   freeink::SecureHttpClient http;
-  http.setInsecure();
-  http.setTimeout(30000);
+  setupClient(http, 30000);
   if (!http.begin(endpoint("actions"))) {
     errorMessage = tr(STR_AI_FAILED);
     return false;
   }
   for (const auto& header : AI_SETTINGS.headers.items) http.addHeader(header.name, header.value);
-  const int code = http.GET();
-  const std::string body = http.getString();
+  std::string body;
+  int code = 0;
+  const ReplyRead read = readReply(http, "GET", "", body, code);
   http.end();
   LOG_DBG("AI", "GET actions: HTTP %d (%u bytes)", code, static_cast<unsigned>(body.size()));
-  if (code != 200 || body.size() > MAX_REPLY_BYTES) {
-    errorMessage = httpError(code);
+  if (read != ReplyRead::Ok) {
+    errorMessage = readError(read, code);
     return false;
   }
-  JsonDocument doc;
-  if (deserializeJson(doc, body) || !doc["actions"].is<JsonArrayConst>()) {
-    errorMessage = tr(STR_AI_BAD_REPLY);
-    return false;
+  std::vector<ai::Action> serverActions;
+  {
+    JsonDocument doc;
+    if (deserializeJson(doc, body) || !doc["actions"].is<JsonArrayConst>()) {
+      errorMessage = tr(STR_AI_BAD_REPLY);
+      return false;
+    }
+    body = std::string();
+    ai::actionsFromJson(doc["actions"].as<JsonArrayConst>(), serverActions, ai::MAX_SERVER_ACTIONS, true);
   }
   RenderLock lock(*this);
-  return ai::saveCachedActions(doc["actions"].as<JsonArrayConst>());
+  return ai::saveCachedActions(serverActions);
 }
 
 bool AiActivity::runAction() {
@@ -296,29 +373,37 @@ bool AiActivity::runAction() {
     }
   }
   if (!tlsHeapOk()) return false;
+  logHeap("Run: TLS heap ok");
   freeink::SecureHttpClient http;
-  http.setInsecure();
-  http.setTimeout(60000);  // a model can think for a while
+  setupClient(http, 60000);  // a model can think for a while
   if (!http.begin(endpoint("run"))) {
     errorMessage = tr(STR_AI_FAILED);
     return false;
   }
   http.addHeader("Content-Type", "application/json");
   for (const auto& header : AI_SETTINGS.headers.items) http.addHeader(header.name, header.value);
-  const int code = http.POST(body);
-  std::string response = http.getString();
+  std::string response;
+  int code = 0;
+  const ReplyRead read = readReply(http, "POST", body, response, code);
   http.end();
-  body.clear();
-  body.shrink_to_fit();
-  LOG_DBG("AI", "POST run: HTTP %d (%u bytes)", code, static_cast<unsigned>(response.size()));
-  if (code != 200 || response.size() > MAX_REPLY_BYTES) {
-    errorMessage = httpError(code);
+  body = std::string();
+  LOG_DBG("AI", "POST run: HTTP %d (%u bytes, capacity %u)", code, static_cast<unsigned>(response.size()),
+          static_cast<unsigned>(response.capacity()));
+  logHeap("Run: body read");
+  if (read != ReplyRead::Ok) {
+    errorMessage = readError(read, code);
     return false;
   }
   RenderLock lock(*this);
   if (!ai::parseReply(response, reply)) {
     errorMessage = tr(STR_AI_BAD_REPLY);
     return false;
+  }
+  logHeap("Run: reply parsed");
+  if (reply.hasActions) {
+    ai::saveCachedActions(reply.actions);
+    reply.actions.clear();
+    reply.actions.shrink_to_fit();
   }
   return true;
 }
@@ -352,8 +437,10 @@ void AiActivity::showReply() {
     const auto& metrics = UITheme::getInstance().getMetrics();
     const int side = metrics.contentSidePadding;
     const int top = metrics.topPadding + renderer.getLineHeight(TEXT_FONT_ID) * 2;
+    logHeap("Layout: before");
     textPages.layout(renderer, TEXT_FONT_ID, reply.text, renderer.getScreenWidth() - 2 * side,
                      renderer.getScreenHeight() - top - metrics.buttonHintsHeight - metrics.topPadding);
+    logHeap("Layout: after");
     state = SHOW_FULLSCREEN;
   } else if (reply.display == "toast") {
     toastUntilMs = millis() + TOAST_MS;
@@ -362,7 +449,9 @@ void AiActivity::showReply() {
     state = SHOW_IMAGE;
   } else {
     const auto body = DictionaryPanel::compute(renderer).body;
+    logHeap("Layout: before");
     textPages.layout(renderer, TEXT_FONT_ID, reply.text, body.width, body.height);
+    logHeap("Layout: after");
     state = SHOW_PANEL;
   }
   requestUpdate();
@@ -546,8 +635,7 @@ void AiActivity::render(RenderLock&&) {
     const int side = metrics.contentSidePadding;
     const int lineHeight = renderer.getLineHeight(TEXT_FONT_ID);
     const std::string title = renderer.truncatedText(TEXT_FONT_ID, reply.title.c_str(),
-                                                     renderer.getScreenWidth() - 2 * side - 60,
-                                                     EpdFontFamily::BOLD);
+                                                     renderer.getScreenWidth() - 2 * side - 60, EpdFontFamily::BOLD);
     renderer.drawText(TEXT_FONT_ID, side, metrics.topPadding, title.c_str(), true, EpdFontFamily::BOLD);
     if (counter[0] != '\0') {
       renderer.drawText(TEXT_FONT_ID, renderer.getScreenWidth() - side - renderer.getTextWidth(TEXT_FONT_ID, counter),

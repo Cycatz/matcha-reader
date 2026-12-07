@@ -34,6 +34,9 @@ class HttpDownloader {
   static constexpr uint32_t MIN_TLS_FREE_HEAP = 40000;
   static constexpr uint32_t MIN_TLS_MAX_ALLOC = 20000;
 
+  // Sent on every request. Several CDNs (Cloudflare) answer requests without a User-Agent with 403.
+  static constexpr const char* USER_AGENT = "CrossPoint-ESP32-" CROSSPOINT_VERSION;
+
   using Header = std::pair<std::string, std::string>;
 
   /**

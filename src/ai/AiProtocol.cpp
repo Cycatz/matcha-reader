@@ -110,6 +110,7 @@ void actionsFromJson(JsonArrayConst in, std::vector<Action>& out, const size_t m
     if (action.name.empty()) continue;
     action.id = obj["id"] | action.name.c_str();
     action.prompt = obj["prompt"] | "";
+    cutUtf8(action.prompt, MAX_PROMPT_BYTES);
     action.groups = groupsFromJson(obj["context"]);
     action.fromServer = fromServer;
     out.push_back(std::move(action));
@@ -123,9 +124,10 @@ bool loadCachedActions(std::vector<Action>& out) {
   return true;
 }
 
-bool saveCachedActions(JsonArrayConst actions) {
+bool saveCachedActions(const std::vector<Action>& actions) {
   JsonDocument doc;
-  doc["actions"] = actions;
+  JsonArray arr = doc["actions"].to<JsonArray>();
+  for (const auto& action : actions) actionToJson(action, arr.add<JsonObject>());
   const bool ok = PersistableStoreBase::writeDocToFile(ACTIONS_CACHE_PATH, doc);
   LOG_DBG("AI", "Action cache %s (%u actions)", ok ? "saved" : "NOT saved", static_cast<unsigned>(actions.size()));
   return ok;
@@ -233,7 +235,7 @@ bool buildRunBody(const Action& action, std::string& out) {
   return true;
 }
 
-bool parseReply(const std::string& body, Reply& out) {
+bool parseReply(std::string& body, Reply& out) {
   JsonDocument doc;
   const DeserializationError err = deserializeJson(doc, body);
   if (err || !doc.is<JsonObjectConst>()) {
@@ -241,10 +243,15 @@ bool parseReply(const std::string& body, Reply& out) {
     return false;
   }
   out.title = doc["title"] | "";
-  out.text = doc["text"] | "";
   out.display = doc["display"] | "panel";
   out.url = doc["url"] | "";
-  if (doc["actions"].is<JsonArrayConst>()) saveCachedActions(doc["actions"].as<JsonArrayConst>());
+  out.actions.clear();
+  out.hasActions = doc["actions"].is<JsonArrayConst>();
+  if (out.hasActions) actionsFromJson(doc["actions"].as<JsonArrayConst>(), out.actions, MAX_SERVER_ACTIONS, true);
+  // The text is never longer than the body, so it fits in the body's buffer without a new block.
+  body.assign(doc["text"] | "");
+  out.text = std::move(body);
+  body = std::string();
   return true;
 }
 

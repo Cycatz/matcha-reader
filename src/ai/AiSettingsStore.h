@@ -1,12 +1,12 @@
 #pragma once
 #include <ArduinoJson.h>
+#include <HttpHeaderList.h>
 #include <PersistableStore.h>
 
 #include <string>
 #include <vector>
 
 #include "ai/AiProtocol.h"
-#include "network/HttpHeaderList.h"
 
 // The Ask AI server and the actions written on the device's web Settings page. Header values can
 // hold API keys, so they are obfuscated on disk like the Wi-Fi passwords, never sent back to the

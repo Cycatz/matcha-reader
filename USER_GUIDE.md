@@ -313,6 +313,7 @@ The plugin connects to the device and creates a folder for each author, at the t
 #### Removing a Book
 
 You cannot remove books from the device through Calibre. Delete them on the device in **[Browse Files](#33-browse-files-screen)**, or use the web page.
+
 ### 3.5.2 USB Transfer
 
 USB Transfer copies files from your computer to the SD card over the USB cable, with no Wi-Fi. It needs Python 3
@@ -541,7 +542,8 @@ to that book only.
       about half a second after a page turns. Turning pages faster than that skips it.
     - **Text Darkness**: **Normal** (default), **Dark** or **Darker**. Makes the grey edges of letters darker, so
       text looks less washed out when the grey appears. It never makes letters wider, and it changes nothing when
-      **Text Anti-Aliasing** is off. All profiles share this setting.
+      **Text Anti-Aliasing** is off. All profiles share this setting. EPUB and TXT books only, not XTC files or
+      manga.
   - The Japanese and Chinese profiles list only **Embedded Style**, **Text Anti-Aliasing** and **Text Darkness**
     under **STYLE**.
   - While a book is shown vertically, **LAYOUT** lists only **Line Spacing**, **Character spacing** and
@@ -606,6 +608,8 @@ to that book only.
   - With the **Dashboard** theme the status bar looks the same as CrossInk's: battery, then time left, on the left,
     the title in the middle, and the page count and percent on the right. Time left reads like "45m" or "1h 20m", and
     "Calculating..." until enough pages have been timed. A bookmarked page shows a ribbon at the far left.
+    Matcha adds the clock, when it is shown, beside the left or the right group. It appears only once the device
+    knows the time (on the X4, after a clock sync).
   - **Time Left**: an estimate of the reading time left in the chapter or the book (default: hidden). With other themes it is shown before the page count, e.g. "12 min". It learns from how long you stay on each page as you turn forward, ignoring pages you skip past in under 2 seconds or leave open for more than 30 minutes. A page left open much longer than your usual pace counts as about three times your average. Each book keeps its own reading speed, measured against how much of the book's text you get through, so it stays right when you change the font size or margins. The estimate appears once about five pages have been timed.
 
 #### 3.6.7 Controls
@@ -738,6 +742,7 @@ Which rows you see depends on your device. Touch devices hide the rows that only
 
 - **Short Back to File Browser** (off by default, button devices): Swaps what Back does in a book. A short press
   opens the file browser and a long press goes Home, instead of the other way round.
+
 #### 3.6.8 Connectivity
 
 - **Wi-Fi Networks**: Save and connect to Wi-Fi networks. You need Wi-Fi for file transfers, sync, font downloads and firmware updates.
@@ -1083,6 +1088,7 @@ To install a pack by hand instead:
 **After a firmware update**, use **Update language packs** (or download the packs from the new release by hand). Each pack only fits the firmware it was built for. The device refuses an old pack and shows English instead of wrong text; your language then shows **Download** again.
 
 ---
+
 ## 4. Reading Mode
 
 When a book is open, the buttons switch to reading controls.
@@ -1258,6 +1264,7 @@ Clippings are also added to `My Clippings.txt` in the main folder of the SD card
 If you use a CrossPoint Sync server, turn on **Sync Clippings** in the KOReader Sync settings. Your clippings then sync together with **Sync Progress**. Leave it off for an ordinary KOSync server.
 
 **Vertical text.** Selection works the same way on vertical pages, but it moves one character at a time. A run of Latin letters or digits counts as one character. The side buttons move along a column, and **Left** and **Right** jump between columns. **Left** moves forward, in reading direction. On touch, the handles sit above and below the selection. A vertical selection can't go past the current page.
+
 ## 6. Language Learning Features
 
 Matcha Reader adds tools for learning a language while you read. They were built first for **Japanese** and
@@ -1621,6 +1628,7 @@ characters the built-in font lacks, so Chinese titles show correctly there too.
 
 To switch the menus themselves to 简体中文 or 繁體中文, install a language pack
 ([3.9](#39-language-packs-sd-card)).
+
 ### 6.5 Books in Other Languages
 
 French, English, German and every other language use ordinary StarDict dictionaries, which need no conversion.

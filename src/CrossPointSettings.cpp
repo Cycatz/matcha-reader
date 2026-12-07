@@ -321,6 +321,16 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
     }
   }
 
+  // "translateTo" also had Korean (4), dropped because no built-in font draws Hangul. Korean
+  // becomes English; French, German and Spanish move down one.
+  if (doc["translateLanguage"].isNull() && doc["translateTo"].is<uint8_t>()) {
+    const uint8_t old = doc["translateTo"].as<uint8_t>();
+    constexpr uint8_t LEGACY_KOREAN = 4;
+    constexpr uint8_t LEGACY_COUNT = 8;
+    translateTo =
+        old < LEGACY_KOREAN ? old : (old > LEGACY_KOREAN && old < LEGACY_COUNT ? old - 1 : TRANSLATE_TO_ENGLISH);
+    needsResave = true;
+  }
   if (doc["sleepTimeoutMinutes"].isNull() && !doc["sleepTimeout"].isNull()) {
     const uint8_t legacyValue =
         clamp(doc["sleepTimeout"] | (uint8_t)SLEEP_10_MIN, SLEEP_TIMEOUT_COUNT, (uint8_t)SLEEP_10_MIN);

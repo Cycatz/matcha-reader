@@ -62,7 +62,6 @@ constexpr const char* TRANSLATE_TO_PROMPT_NAMES[] = {
     "Traditional Chinese as written in Taiwan. Use Taiwan usage and vocabulary (台灣用語)",
     "Simplified Chinese",
     "Japanese",
-    "Korean",
     "French",
     "German",
     "Spanish",

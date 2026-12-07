@@ -593,7 +593,7 @@ to that book only.
 
 - **Translate To**: the language that **Translate Page** and selection translation write in: **English** (default),
   **Traditional Chinese (Taiwan)** (with Taiwan wording, 台灣用語), **Simplified Chinese**, **Japanese**,
-  **Korean**, **French**, **German** or **Spanish**. See [§6.2](#62-page-translation).
+  **French**, **German** or **Spanish**. See [§6.2](#62-page-translation).
 
 - **Customise Status Bar**: The line of information at the edge of the page while you read. Set it up one item at a
   time, in CrossInk's order: chapter page count, stable page numbers, book progress percentage, progress bar (hidden,
@@ -1413,8 +1413,8 @@ the clock at any time, see [Syncing the Clock](#syncing-the-clock).
 
 ### 6.2 Page Translation
 
-Reader menu → **Translate Page** translates the current page into English. To get another language, change
-**Settings → Reader → Translate To**.
+Reader menu → **Translate Page** translates the current page into the language set in **Settings → Reader →
+Translate To** (English by default).
 
 **Before the first use**, get a Gemini API key from Google and save it as a text file named `gemini.key` in the
 `/.system/` folder on the SD card. A `/system/` folder works too. The dotted name hides the folder in the file

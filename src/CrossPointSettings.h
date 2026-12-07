@@ -265,7 +265,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     TRANSLATE_TO_ZH_TW,
     TRANSLATE_TO_ZH_CN,
     TRANSLATE_TO_JAPANESE,
-    TRANSLATE_TO_KOREAN,
     TRANSLATE_TO_FRENCH,
     TRANSLATE_TO_GERMAN,
     TRANSLATE_TO_SPANISH,

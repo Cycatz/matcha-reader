@@ -33,7 +33,7 @@ Look up any word on the page, in vertical or horizontal text. In Japanese and Ch
 
 **Sentence mining.** Save a word with its sentence to a CSV per language that Anki imports as is. See [Guide §6.1](USER_GUIDE.md#sentence-mining).
 
-**Page translation.** Translates the page with Gemini, in the same panel, to English or another language set in **Translate To** (Traditional Chinese for Taiwan, Simplified Chinese, Japanese, Korean, French, German or Spanish). Needs Wi-Fi and your own API key. See [Guide §6.2](USER_GUIDE.md#62-page-translation).
+**Page translation.** Translates the page with Gemini, in the same panel, to English or another language set in **Translate To** (Traditional Chinese for Taiwan, Simplified Chinese, Japanese, French, German or Spanish). Needs Wi-Fi and your own API key. See [Guide §6.2](USER_GUIDE.md#62-page-translation).
 
 **Ask AI.** Sends the page, a selection and other context to an AI server you run, and shows its answer in the panel, full screen, as a popup or as a picture. The server defines the actions. See [Guide §6.2.1](USER_GUIDE.md#621-ask-ai) and [docs/ai-protocol.md](docs/ai-protocol.md).
 

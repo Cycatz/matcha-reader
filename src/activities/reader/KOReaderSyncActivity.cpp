@@ -20,6 +20,7 @@
 #include "MappedInputManager.h"
 #include "ProgressComparison.h"
 #include "ReaderUtils.h"
+#include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "activities/ActivityManager.h"
 #include "activities/network/WifiSelectionActivity.h"
@@ -602,6 +603,14 @@ void KOReaderSyncActivity::onEnter() {
 
   // Past this point every path uses WiFi.
   wifiActivated = true;
+  // Resident SD fonts leave too little heap for TLS once Wi-Fi is up: a CJK book with a custom
+  // UI font had 86 KB free before Wi-Fi and 25 KB after, under the 35 KB the handshake needs.
+  // onExit() restarts into the reader, which loads them again. Stats Sync does the same.
+  {
+    RenderLock lock(*this);
+    sdFontSystem.releaseAllResidentFonts(renderer);
+    if (auto* fcm = renderer.getFontCacheManager()) fcm->releaseAllFontMemory();
+  }
 
   // Check if already connected (e.g. from settings page auth)
   if (WiFi.status() == WL_CONNECTED) {

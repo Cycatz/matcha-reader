@@ -240,8 +240,9 @@ bool SdCardFontSystem::supportsUiFont(const SdCardFontFamilyInfo& family, const 
 }
 
 uint8_t SdCardFontSystem::uiFallbackPointSize() const {
-  // The largest UI size, so a list row's hanzi are scaled down rather than up. 12 pt is also the
-  // smallest the CJK cuts ship.
+  // UI_12_FONT_ID's size (12, 14 or 16 pt by UI Font Size): the size list rows draw at
+  // (UIScale's body font), so their hanzi need no scaling and the smaller roles scale down, not up.
+  // 12 pt is also the smallest the CJK cuts ship.
   return static_cast<uint8_t>(kBuiltinUiPointSizes[2] + kUiSizeStep * uiFontSize_);
 }
 
@@ -318,6 +319,12 @@ bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want) {
   }
   if (!applied) {
     restoreBuiltinUiFonts(renderer);
+    if (uiFontSize_ != previousSize) {
+      // The reader font's UI sizes were loaded for the old UI Font Size: drop them and their
+      // mapping before setupUiFallbacks loads the new ones, or the old cuts stay resident.
+      for (const auto& ui : uiFontSlots(uiFontSize_)) renderer.clearFallbackFont(ui.fontId);
+      manager_.unloadExtras(renderer);
+    }
     setupUiFallbacks(renderer);
   }
   // A companion loaded for the UI alone sits at the largest UI size: reload it at the new one.
@@ -1138,9 +1145,9 @@ void SdCardFontSystem::ensureCjkFallback(GfxRenderer& renderer, const uint8_t po
     candidates.push_back(&fam);
   }
 
-  // Asked for by the UI alone (Home, the file browser): only the list rows need it, so load the
-  // family at the UI size instead of the reader's. That is the one size registerUiSizes() wants
-  // anyway, and it keeps a 16pt interval table out of a screen that also holds cover thumbnails.
+  // Asked for by the UI alone (Home, the file browser): only the UI text needs it, so load the
+  // family at the size list rows draw at (uiFallbackPointSize) instead of the reader's. The other
+  // UI fonts borrow it scaled down.
   // The next book open asks again at the reader size and the family reloads at it.
   const uint8_t loadPt = cjkScript_ != CjkScript::None ? pointSize : uiFallbackPointSize();
   for (const auto* fam : candidates) {

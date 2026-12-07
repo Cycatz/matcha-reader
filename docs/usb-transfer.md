@@ -6,19 +6,26 @@ Linux). The firmware speaks a small framed protocol on that port while the scree
 host side is [`tools/usb_transfer/send_to_reader.py`](../tools/usb_transfer/send_to_reader.py).
 
 The screen is offered on boards whose USB port is the chip's native serial port and that have no
-**USB Drive** mode. Boards with USB Drive (X4 Pro, Metalio) use that instead; Sticky's USB-C port
+**USB Drive** mode. Boards with USB Drive (X4 Pro, X4 Classic, Paper Mono) use that instead; Sticky's USB-C port
 is a UART bridge and is left out.
 
 ## While the screen is open
 
-- Log lines do not go to the serial port (`setLogSerialMuted()` in `lib/Logging`). The RTC log
-  ring buffer still keeps them. `main.cpp` stops reading `CMD:` lines from the port too.
-- The serial receive queue grows from 256 bytes to one frame plus 512 bytes (about 4.6 KB), so a
-  whole frame fits even while the render task holds the CPU. The core's receive interrupt drops
-  bytes once that queue is full; with the larger queue and one request in flight at a time, it is
-  never full. On exit the queue goes back to 256 bytes.
-- The reader stays awake and the main loop runs without its usual delay.
-- **Back** leaves the screen. A file that is not complete is deleted (its `.part` file).
+- `HalUsbSerial` (`lib/Logging/HalUsbSerial.h`) owns the port. Log lines do not go to the serial
+  port; the RTC log ring buffer still keeps them. `main.cpp` stops reading `CMD:` lines from the
+  port too. `MATCHA_CAP_USB_TRANSFER` in the same header says which boards offer the screen.
+- Received bytes are read straight from the chip's 64-byte USB receive FIFO. The core's receive
+  interrupt and its byte queue are off meanwhile. While the FIFO is full, the USB hardware answers
+  the host's next packet with NAK and the host sends it again later, so no byte is lost even while
+  the render task holds the CPU. This needs no buffer beyond one frame, because the host waits for
+  each reply before it sends the next frame. On exit, leftover bytes are discarded and the
+  interrupt is turned on again.
+- Within 2 minutes of the last byte from the host, the reader stays awake and the main loop runs
+  without its usual delay. After that, the normal loop delay and auto-sleep apply again.
+- **Back**, or going to sleep, leaves the screen. A file that is not complete is deleted (its
+  `.part` file). The host tool then gets no replies: it repeats each request 8 times (2 s each by
+  default), then stops with an error. Open **USB Transfer** again and resend with
+  `--skip-existing`.
 
 Some SDK code still prints to the port directly (the display driver's "Wait complete" lines).
 Both sides therefore skip any bytes that are not a valid frame.
@@ -72,13 +79,14 @@ Paths are UTF-8 without a terminator, at most 255 bytes, and absolute on the SD 
   `ACK`), the device does not write and just sends the `ACK` again. If it is higher, the device
   sends `NAK` with the offset it wants.
 - `END` checks that all announced bytes came and that the CRC matches. Then it closes the file and
-  moves `<path>.part` over `<path>`, replacing an older file. After that the device does what a web
-  upload does: it drops the book's cache, marks the Library index for a rebuild, and for a path
+  moves `<path>.part` over `<path>`, replacing an older file. After it sends `OK`, the device does
+  what a web upload does: it drops the book's cache, marks the Library index for a rebuild, and for a path
   under `/fonts/` marks the font list for a rescan, so new fonts appear like a web font upload.
 - `LIST` returns the entries of a folder, starting at the given entry. Payload: a "more" flag (u8,
   1 when another page follows), then entries of: is-folder (u8), size (u32, 0 for folders), name
   length (u8), name. A page holds at most 1024 bytes of entries. The host asks again from the next
-  entry while "more" is 1. `System Volume Information` is not listed.
+  entry while "more" is 1. `System Volume Information` and `XTCache` are not listed (in any
+  letter case).
 - `ABORT` drops the open file. `BYE` ends the session: the screen says **Transfer complete**.
 
 ## Replies (device to host)
@@ -98,7 +106,7 @@ folder, 6 size mismatch, 7 checksum mismatch, 8 unsupported version. After an `E
 
 - Not absolute, a `.` or `..` segment, an empty segment (`//`), a trailing `/`, a backslash or a
   control character: error 2.
-- A segment named `System Volume Information` or `XTCache`, or a credential store that the web file
+- A segment named `System Volume Information` or `XTCache` (in any letter case), or a credential store that the web file
   manager also refuses (`/.crosspoint/wifi.json`, `opds.json`, `koreader.json`, `ai.json`, also by
   their 8.3 short names): error 3. The checks reuse `src/network/ProtectedPaths.h` and
   `lib/FsHelpers/HiddenItems.h`.
@@ -106,9 +114,17 @@ folder, 6 size mismatch, 7 checksum mismatch, 8 unsupported version. After an `E
 
 ## Memory
 
-The device allocates once when the screen opens: one frame buffer (4.1 KB), the reply buffer
-(1.3 KB) and the larger serial receive queue (4.6 KB). Nothing grows with the file size or the
+The device allocates once when the screen opens: one frame buffer (4.1 KB) and the reply buffer
+(1.3 KB). Nothing grows with the file size or the
 number of files. All of it is freed when the screen closes.
+
+## Speed
+
+Each 4 KB `DATA` frame waits for its `ACK`, so the speed is set by USB full speed through a
+64-byte FIFO, the SD card write of each chunk, and one reply round trip per chunk. The expected
+speed on an X4 is roughly 300 to 700 KB/s; it has not been measured on a device yet. The host
+tool shows the speed of each file. On a pseudo-terminal (`test/test_usb_transfer.py`'s setup) the
+protocol and the host tool move about 20 MB/s, so they are not the limit.
 
 ## Host tool
 
@@ -118,8 +134,9 @@ python3 tools/usb_transfer/send_to_reader.py [--port /dev/ttyACM0] [--skip-exist
 
 - Without `--port` it picks the first Espressif USB device (vendor 0x303A), else `/dev/ttyACM0`
   on Linux.
-- On Linux, opening `/dev/ttyACM0` needs the `dialout` group:
-  `sudo usermod -aG dialout $USER`, then log out and in again.
+- On Linux, opening `/dev/ttyACM0` needs the group that owns it: `dialout` on Debian, Ubuntu
+  and Fedora, `uucp` on Arch. Check with `ls -l /dev/ttyACM0`, add yourself with
+  `sudo usermod -aG dialout $USER` (or `uucp`), then log out and in again.
 - Folders are sent recursively; `My Series` sent to `/books` arrives as `/books/My Series`.
 - `--skip-existing` reads the remote folders with `LIST` and skips files that are already there
   with the same size. Use it to resume an interrupted run.

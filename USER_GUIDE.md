@@ -259,8 +259,8 @@ Use File Transfer to put books on the device and manage its files over Wi-Fi. Wh
 * **Join a Network**: connect to your Wi-Fi.
 * **Calibre Wireless**: receive books from Calibre (see [3.5.1](#351-calibre-wireless-transfers)).
 * **Create Hotspot**: the device makes its own Wi-Fi network for your computer or phone to join.
-* **USB Drive**: manage the SD card from your computer over a USB cable. Only boards that support it show this option, e.g. the X4 Pro and Paper Mono.
-* **USB Transfer**: receive files from your computer over the USB cable, with a small script (see [3.5.2](#352-usb-transfer)). Boards with **USB Drive** show that instead.
+* **USB Drive**: manage the SD card from your computer over a USB cable. Only boards that support it show this option: the X4 Pro, X4 Classic and Paper Mono.
+* **USB Transfer**: receive files from your computer over the USB cable, with a small script (see [3.5.2](#352-usb-transfer)). Only the X3 and X4 show this option. Boards with **USB Drive** show that instead, and the Sticky has neither.
 
 For the Wi-Fi modes, the device starts a small web server and shows an address. Open that address in a browser on your computer or phone. The [web server docs](./docs/webserver.md) explain how to connect and upload files.
 
@@ -335,16 +335,20 @@ Notes:
 
 * The script finds the reader by itself. If it does not, give the port: `--port /dev/ttyACM0` on Linux,
   `--port /dev/cu.usbmodem…` on macOS or `--port COM5` on Windows.
-* On Linux, your user needs access to `/dev/ttyACM0`: run `sudo usermod -aG dialout $USER` once, then log out
-  and in again.
+* On Linux, your user needs access to `/dev/ttyACM0`. Its group is `dialout` on most systems and `uucp` on Arch
+  (`ls -l /dev/ttyACM0` shows it). Run `sudo usermod -aG dialout $USER` (or `uucp`) once, then log out and in
+  again.
 * A file that is already on the card is replaced. If a run stops, run it again with `--skip-existing`: files
   that are already on the card with the same size are skipped.
 * A file arrives under a temporary `.part` name and gets its real name only when it is complete, so a stopped
   run never leaves a half file in place of a good one.
 * Fonts sent to `/fonts/<family>/` appear in the font list, as with a web upload.
-* The script cannot write to the folder `System Volume Information` or to the Wi-Fi, OPDS, KOReader and AI
+* The script cannot write to the folders `System Volume Information` and `XTCache`, or to the Wi-Fi, OPDS, KOReader and AI
   passwords in `/.crosspoint/`.
 * While the screen is open, the reader writes no log lines to the USB port.
+* While files arrive, the reader stays awake. Two minutes after the last file it can go to sleep again as usual.
+  Pressing **Back** or going to sleep in the middle of a file deletes that unfinished file; run the script again
+  with `--skip-existing`.
 
 The protocol is described in [docs/usb-transfer.md](docs/usb-transfer.md).
 

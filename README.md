@@ -164,7 +164,7 @@ The interface font is [Inter](https://rsms.me/inter/) in every theme, as in Cros
 
 ## Setup
 
-Files go onto the SD card with a card reader, over Wi-Fi from the device's **File Transfer** screen, or over the USB cable with **File Transfer → USB Transfer** and [`tools/usb_transfer/send_to_reader.py`](tools/usb_transfer/send_to_reader.py) (see [Guide §3.5.2](USER_GUIDE.md#352-usb-transfer)).
+Files go onto the SD card with a card reader, over Wi-Fi from the device's **File Transfer** screen, or over the USB cable with **File Transfer → USB Transfer** (X3 and X4; boards with USB Drive use that instead) and [`tools/usb_transfer/send_to_reader.py`](tools/usb_transfer/send_to_reader.py) (see [Guide §3.5.2](USER_GUIDE.md#352-usb-transfer)).
 
 **1. Flash the firmware.**
 

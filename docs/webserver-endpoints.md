@@ -425,6 +425,11 @@ longer than 63 characters, a system folder (`System Volume Information`,
 `XTCache`) or `/.crosspoint` (which holds the saved credentials) is refused
 with `400 Invalid download folder`.
 
+The same rules apply to the global folder. On the device a refused folder is
+not saved. `opdsDownloadFolder` sent to `POST /api/settings` is stored as sent,
+but a download checks it first: a folder that breaks the rules is not used, and
+the book goes to the SD card root.
+
 `headers` is optional: one `{"name","value"}` entry per slot, in slot order.
 During an update, an entry without `value` keeps that slot's stored value, and
 an empty `name` clears the slot. Without `headers`, an update keeps all stored

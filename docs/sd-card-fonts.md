@@ -139,13 +139,16 @@ the SD-card font you already selected: when a UI string contains a character
 the built-in font cannot draw, that whole string is rendered with your selected
 SD-card font instead.
 
-The fallback is **size-matched**. The built-in UI fonts render at 8 pt
-(small/author lines), 10 pt (list rows) and 12 pt (book-cover titles, headers),
-so CrossPoint loads your SD family at those sizes too and maps each UI font to
-its same-size SD font. Non-Latin book names therefore appear at the same size
-as the Latin text around them. A `.cpfont` family must contain files at sizes
-**8, 10 and 12** for this UI fallback (in addition to the reader sizes 12–18) —
-**missing these is the most common reason non-Latin UI text still shows
+The fallback is **size-matched**. At the default UI Font Size (Small) the
+built-in UI fonts render at 8 pt (small/author lines), 10 pt (list rows) and
+12 pt (book-cover titles, headers), so CrossPoint loads your SD family at those
+sizes too and maps each UI font to its same-size SD font. Non-Latin book names
+therefore appear at the same size as the Latin text around them. A `.cpfont`
+family must contain files at sizes **8, 10 and 12** for this UI fallback (in
+addition to the reader sizes 12–18). The sizes follow **Settings → Display → UI
+Font Size**: Medium uses 10, 12 and 14 pt and Large 12, 14 and 16 pt, plus 8 pt
+for the reader's status bar at both.
+**Missing these is the most common reason non-Latin UI text still shows
 replacement boxes even though the book itself renders fine.** Any missing UI
 size keeps showing boxes for that script at that size. Direct TTF/OTF/TTC
 families use the same file at all three UI sizes.

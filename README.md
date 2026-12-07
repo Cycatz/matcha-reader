@@ -153,6 +153,7 @@ The interface font is [Inter](https://rsms.me/inter/) in every theme, as in Cros
 ### Also in this fork
 
 - Clippings and highlights work in vertical text too
+- Text Darkness (Normal, Dark, Darker) for anti-aliased text, from CrossInk
 - Translate the selected text from the touch selection bar
 - Ask your own AI server about the selected text from the touch selection bar
 - Optimize EPUB on upload: splits single-file novels into chapters and fits images to the screen

@@ -73,6 +73,7 @@ class GfxRenderer {
   RenderMode renderMode;
   mutable bool absoluteGrayPlanes = false;
   bool ditherImagesInBw = false;
+  uint8_t textDarkness_ = 0;
   Orientation orientation;
   bool fadingFix;
   uint8_t* frameBuffer = nullptr;
@@ -623,6 +624,24 @@ class GfxRenderer {
   // because overlay gray planes expect every gray pixel black in the base.
   void setDitherImagesInBw(bool enabled) { ditherImagesInBw = enabled; }
   bool imagesDitheredInBw() const { return ditherImagesInBw; }
+
+  // Text darkness (0 Normal, 1 Dark, 2 Darker) darkens the anti-aliased gray
+  // edges of 2-bit glyphs in the gray planes. The B/W pass is unchanged.
+  uint8_t getTextDarkness() const { return textDarkness_; }
+  // Sets the darkness for one render and restores the previous level on exit.
+  class TextDarknessScope {
+   public:
+    TextDarknessScope(GfxRenderer& renderer, uint8_t level) : renderer_(renderer), previous_(renderer.textDarkness_) {
+      renderer_.textDarkness_ = level <= 2 ? level : 0;
+    }
+    ~TextDarknessScope() { renderer_.textDarkness_ = previous_; }
+    TextDarknessScope(const TextDarknessScope&) = delete;
+    TextDarknessScope& operator=(const TextDarknessScope&) = delete;
+
+   private:
+    GfxRenderer& renderer_;
+    uint8_t previous_;
+  };
 
   // Tiled grayscale (X4): stream one band of a plane straight to controller RAM
   // from `scratch` (panelWidthBytes * numRows, physical rows [yStart, yStart+

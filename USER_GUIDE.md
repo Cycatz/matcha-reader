@@ -496,7 +496,11 @@ to that book only.
     - **Embedded Style** (on by default): uses the book's own formatting (its CSS).
     - **Text Anti-Aliasing** (on by default): smooth grey edges on letters, furigana included. The grey appears
       about half a second after a page turns. Turning pages faster than that skips it.
-  - The Japanese and Chinese profiles list only **Embedded Style** and **Text Anti-Aliasing** under **STYLE**.
+    - **Text Darkness**: **Normal** (default), **Dark** or **Darker**. Makes the grey edges of letters darker, so
+      text looks less washed out when the grey appears. It never makes letters wider, and it changes nothing when
+      **Text Anti-Aliasing** is off. All profiles share this setting.
+  - The Japanese and Chinese profiles list only **Embedded Style**, **Text Anti-Aliasing** and **Text Darkness**
+    under **STYLE**.
   - While a book is shown vertically, **LAYOUT** lists only **Line Spacing**, **Character spacing** and
     **Screen Margin**, the settings vertical text uses.
 

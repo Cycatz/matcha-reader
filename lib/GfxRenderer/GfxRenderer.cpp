@@ -671,6 +671,7 @@ static void renderCharImpl(const GfxRenderer& renderer, GfxRenderer::RenderMode 
     }
 
     if (is2Bit) {
+      const uint8_t darkness = renderMode == GfxRenderer::BW ? 0 : renderer.getTextDarkness();
       int pixelPosition = 0;
       for (int glyphY = 0; glyphY < height; glyphY++) {
         const int outerCoord = outerBase + glyphY;
@@ -692,7 +693,7 @@ static void renderCharImpl(const GfxRenderer& renderer, GfxRenderer::RenderMode 
           // the direct bit from the font is 0 -> white, 1 -> light gray, 2 -> dark gray, 3 -> black
           // we swap this to better match the way images and screen think about colors:
           // 0 -> black, 1 -> dark grey, 2 -> light grey, 3 -> white
-          const uint8_t bmpVal = 3 - ((byte >> bit_index) & 0x3);
+          const uint8_t bmpVal = 3 - textDarkness::coverage((byte >> bit_index) & 0x3, darkness);
 
           if (renderMode == GfxRenderer::BW && bmpVal < 3) {
             // Black (also paints over the grays in BW mode)
@@ -767,7 +768,7 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
   const glyphBitmap::Plane plane = mode == BW              ? glyphBitmap::Plane::BW
                                    : mode == GRAYSCALE_MSB ? glyphBitmap::Plane::GrayMSB
                                                            : glyphBitmap::Plane::GrayLSB;
-  glyphBitmap::draw(bitmap, width, height, twoBit, plane, state, target, clip);
+  glyphBitmap::draw(bitmap, width, height, twoBit, plane, state, target, clip, textDarkness_);
 }
 
 static int scaleSigned(const int value, const uint16_t scale) {
@@ -940,7 +941,7 @@ static void renderCharAtScale(const GfxRenderer& renderer, const GfxRenderer::Re
       // Back to the 4 levels the planes encode. Round-trips exactly for a point sample (85 per
       // level), so only enlarged glyphs see the interpolated tones.
       const uint8_t raw = static_cast<uint8_t>((ink * 3 + 127) / 255);
-      const uint8_t bmpVal = 3 - raw;
+      const uint8_t bmpVal = 3 - textDarkness::coverage(raw, renderer.getTextDarkness());
       if (renderMode == GfxRenderer::GRAYSCALE_MSB && (bmpVal == 1 || bmpVal == 2)) {
         plot(dstX, dstY, false);
       } else if (renderMode == GfxRenderer::GRAYSCALE_LSB && bmpVal == 1) {
@@ -3240,7 +3241,7 @@ bool GfxRenderer::drawCharUpscaled(const int fontId, const uint32_t cp, const in
       }
       // Back to the 4 levels the grayscale planes encode.
       const uint8_t raw = static_cast<uint8_t>((ink * 3 + 127) / 255);
-      const uint8_t bmpVal = 3 - raw;
+      const uint8_t bmpVal = 3 - textDarkness::coverage(raw, textDarkness_);
       if (renderMode == GRAYSCALE_MSB && (bmpVal == 1 || bmpVal == 2)) {
         drawPixel(inkLeftX + dstX, inkTopY + dstY, false);
       } else if (renderMode == GRAYSCALE_LSB && bmpVal == 1) {

@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <string>
 
 #include "I18n.h"
@@ -1068,7 +1069,7 @@ void BaseTheme::fillPopupProgress(const GfxRenderer& renderer, const Rect& layou
 void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
                               const int pageCount, std::string title, const int paddingBottom, const int textYOffset,
                               const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated,
-                              const int timeLeftSeconds) {
+                              const int timeLeftSeconds, const int stableCurrentPage, const int stablePageCount) const {
   auto metrics = UITheme::getInstance().getMetrics();
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
   renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
@@ -1090,19 +1091,29 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   int leftClusterWidth = 0;
   int rightClusterWidth = 0;
 
-  if (sb.showBookProgressPercent || sb.showChapterPageCount) {
+  const bool showStable = sb.showStablePageNumbers && stableCurrentPage > 0 && stablePageCount > 0;
+  if (sb.showBookProgressPercent || sb.showChapterPageCount || showStable) {
     // Right aligned text for progress counter
-    char progressStr[32];
+    char progressStr[48];
 
     // Draw the estimate marker separately so it can use the next UI font size.
     const bool showEstimate = pageCountEstimated && sb.showChapterPageCount;
 
-    if (sb.showBookProgressPercent && sb.showChapterPageCount) {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d  %.0f%%", currentPage, pageCount, bookProgress);
-    } else if (sb.showBookProgressPercent) {
-      snprintf(progressStr, sizeof(progressStr), "%.0f%%", bookProgress);
-    } else {
+    // The stable page numbers sit between the chapter page count and the percent.
+    char stableStr[24] = "";
+    if (showStable) {
+      snprintf(stableStr, sizeof(stableStr), "%d/%d", stableCurrentPage, stablePageCount);
+    }
+    if (sb.showChapterPageCount && showStable) {
+      snprintf(progressStr, sizeof(progressStr), "%d/%d  %s", currentPage, pageCount, stableStr);
+    } else if (sb.showChapterPageCount) {
       snprintf(progressStr, sizeof(progressStr), "%d/%d", currentPage, pageCount);
+    } else {
+      snprintf(progressStr, sizeof(progressStr), "%s", stableStr);
+    }
+    if (sb.showBookProgressPercent) {
+      const size_t used = strlen(progressStr);
+      snprintf(progressStr + used, sizeof(progressStr) - used, used > 0 ? "  %.0f%%" : "%.0f%%", bookProgress);
     }
 
     int progressTextWidth = renderer.getTextWidth(SMALL_FONT_ID, progressStr);

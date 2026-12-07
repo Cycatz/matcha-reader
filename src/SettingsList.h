@@ -763,6 +763,8 @@ inline const std::vector<SettingInfo>& settingsBaseList() {
           // --- Status Bar Settings (web-only, uses StatusBarSettingsActivity) ---
           SettingInfo::Toggle(StrId::STR_CHAPTER_PAGE_COUNT, &CrossPointSettings::statusBarChapterPageCount,
                               "statusBarChapterPageCount", StrId::STR_CUSTOMISE_STATUS_BAR),
+          SettingInfo::Toggle(StrId::STR_STABLE_PAGE_NUMBERS, &CrossPointSettings::stablePageNumbers,
+                              "stablePageNumbers", StrId::STR_CUSTOMISE_STATUS_BAR),
           SettingInfo::Toggle(StrId::STR_BOOK_PROGRESS_PERCENTAGE, &CrossPointSettings::statusBarBookProgressPercentage,
                               "statusBarBookProgressPercentage", StrId::STR_CUSTOMISE_STATUS_BAR),
           SettingInfo::Enum(StrId::STR_TIME_LEFT, &CrossPointSettings::statusBarTimeLeft,

@@ -9,6 +9,7 @@
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "activities/reader/StableReferencePages.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
@@ -16,51 +17,67 @@
 namespace fui = freeink::ui;
 
 namespace {
-// Menu items in their natural order. The clock position entry is appended only
-// when the RTC probe found hardware; time, zone, and format live in Settings >
-// System > Clock.
+// Menu items in CrossInk's order. Stable page numbers show only for a book that has them; the
+// clock position entry is appended only when the device has a time. Time, zone, and format live
+// in Settings > System > Clock.
 enum MenuItem {
   ITEM_CHAPTER_PAGE_COUNT = 0,
+  ITEM_STABLE_PAGE_NUMBERS,
   ITEM_BOOK_PROGRESS_PERCENTAGE,
-  ITEM_TIME_LEFT,
   ITEM_PROGRESS_BAR,
   ITEM_PROGRESS_BAR_THICKNESS,
   ITEM_TITLE,
+  ITEM_TIME_LEFT,
   ITEM_BATTERY,
   ITEM_XTC_STATUS_BAR,
   ITEM_CLOCK,  // RTC boards only
   ITEM_COUNT
 };
 
-constexpr int BASE_MENU_ITEMS = ITEM_CLOCK;  // Items shown on every device
-constexpr int FULL_MENU_ITEMS = ITEM_COUNT;  // Items shown when RTC is available
+constexpr int FULL_MENU_ITEMS = ITEM_COUNT;
 static_assert(FULL_MENU_ITEMS == StatusBarSettingsActivity::MAX_STATUS_BAR_ITEMS,
               "keep StatusBarSettingsActivity::MAX_STATUS_BAR_ITEMS in sync with ITEM_COUNT");
 
 const StrId menuNames[FULL_MENU_ITEMS] = {
     StrId::STR_CHAPTER_PAGE_COUNT,
+    StrId::STR_STABLE_PAGE_NUMBERS,
     StrId::STR_BOOK_PROGRESS_PERCENTAGE,
-    StrId::STR_TIME_LEFT,
     StrId::STR_PROGRESS_BAR,
     StrId::STR_PROGRESS_BAR_THICKNESS,
     StrId::STR_TITLE,
+    StrId::STR_TIME_LEFT,
     StrId::STR_BATTERY,
     StrId::STR_XTC_STATUS_BAR,
     StrId::STR_CLOCK,
 };
 
+// Choices are listed in CrossInk's order; the stored values keep their own numbering.
 constexpr int TIME_LEFT_ITEMS = 3;
-const StrId timeLeftNames[TIME_LEFT_ITEMS] = {StrId::STR_CHAPTER, StrId::STR_BOOK, StrId::STR_HIDE};
+const StrId timeLeftNames[TIME_LEFT_ITEMS] = {StrId::STR_HIDE, StrId::STR_CHAPTER, StrId::STR_BOOK};
+const uint8_t timeLeftValues[TIME_LEFT_ITEMS] = {
+    CrossPointSettings::TIME_LEFT_HIDE, CrossPointSettings::TIME_LEFT_CHAPTER, CrossPointSettings::TIME_LEFT_BOOK};
 
 constexpr int PROGRESS_BAR_ITEMS = 3;
-const StrId progressBarNames[PROGRESS_BAR_ITEMS] = {StrId::STR_BOOK, StrId::STR_CHAPTER, StrId::STR_HIDE};
+const StrId progressBarNames[PROGRESS_BAR_ITEMS] = {StrId::STR_HIDE, StrId::STR_BOOK, StrId::STR_CHAPTER};
+const uint8_t progressBarValues[PROGRESS_BAR_ITEMS] = {
+    CrossPointSettings::HIDE_PROGRESS, CrossPointSettings::BOOK_PROGRESS, CrossPointSettings::CHAPTER_PROGRESS};
 
 constexpr int PROGRESS_BAR_THICKNESS_ITEMS = 3;
 const StrId progressBarThicknessNames[PROGRESS_BAR_THICKNESS_ITEMS] = {
     StrId::STR_PROGRESS_BAR_THIN, StrId::STR_PROGRESS_BAR_MEDIUM, StrId::STR_PROGRESS_BAR_THICK};
 
 constexpr int TITLE_ITEMS = 3;
-const StrId titleNames[TITLE_ITEMS] = {StrId::STR_BOOK, StrId::STR_CHAPTER, StrId::STR_HIDE};
+const StrId titleNames[TITLE_ITEMS] = {StrId::STR_HIDE, StrId::STR_BOOK, StrId::STR_CHAPTER};
+const uint8_t titleValues[TITLE_ITEMS] = {CrossPointSettings::HIDE_TITLE, CrossPointSettings::BOOK_TITLE,
+                                          CrossPointSettings::CHAPTER_TITLE};
+
+// Position of a stored value in a choice list; the caller has clamped the value.
+int choiceIndex(const uint8_t* values, const int count, const uint8_t value) {
+  for (int i = 0; i < count; i++) {
+    if (values[i] == value) return i;
+  }
+  return 0;
+}
 
 constexpr int XTC_STATUS_BAR_ITEMS = 3;
 const StrId xtcStatusBarNames[XTC_STATUS_BAR_ITEMS] = {StrId::STR_HIDE, StrId::STR_BOTTOM, StrId::STR_TOP};
@@ -68,7 +85,8 @@ const StrId xtcStatusBarNames[XTC_STATUS_BAR_ITEMS] = {StrId::STR_HIDE, StrId::S
 constexpr int STATUS_BAR_CLOCK_ITEMS = CrossPointSettings::STATUS_BAR_CLOCK_MODE_COUNT;
 const StrId statusBarClockNames[STATUS_BAR_CLOCK_ITEMS] = {StrId::STR_HIDE, StrId::STR_DIR_RIGHT, StrId::STR_DIR_LEFT};
 
-const int verticalPreviewTextPadding = 40;
+// Space between the "Preview" label and the bar.
+constexpr int previewLabelGap = 18;
 }  // namespace
 
 StatusBarSettingsActivity::StatusBarSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -77,7 +95,8 @@ StatusBarSettingsActivity::StatusBarSettingsActivity(GfxRenderer& renderer, Mapp
 void StatusBarSettingsActivity::onEnter() {
   UiListActivity::onEnter();
 
-  visibleItemCount = halClock.hasTime() ? FULL_MENU_ITEMS : BASE_MENU_ITEMS;
+  stablePagesAvailable = StableReferencePages::lastBookHasPages();
+  visibleItemCount = FULL_MENU_ITEMS - (stablePagesAvailable ? 0 : 1) - (halClock.hasTime() ? 0 : 1);
 
   // Clamp statusBarProgressBar and statusBarTitle in case of corrupt/migrated data
   if (SETTINGS.statusBarTimeLeft >= TIME_LEFT_ITEMS) {
@@ -106,7 +125,7 @@ void StatusBarSettingsActivity::onEnter() {
   // Labels never change (unlike the values, which track live SETTINGS
   // state), so they're set once here rather than every buildScreen() call.
   for (int i = 0; i < visibleItemCount; i++) {
-    rowItems_[i].label = I18N.get(menuNames[i]);
+    rowItems_[i].label = I18N.get(menuNames[itemAt(i)]);
     rowItems_[i].actionValue = static_cast<int16_t>(i);
   }
 }
@@ -125,25 +144,33 @@ void StatusBarSettingsActivity::activateIndex(const int index) {
   requestUpdate();
 }
 
+int StatusBarSettingsActivity::itemAt(const int visibleIndex) const {
+  return !stablePagesAvailable && visibleIndex >= ITEM_STABLE_PAGE_NUMBERS ? visibleIndex + 1 : visibleIndex;
+}
+
 void StatusBarSettingsActivity::handleSelection() {
-  switch (nav.selected) {
+  switch (itemAt(nav.selected)) {
     case ITEM_CHAPTER_PAGE_COUNT:
       SETTINGS.statusBarChapterPageCount = (SETTINGS.statusBarChapterPageCount + 1) % 2;
+      break;
+    case ITEM_STABLE_PAGE_NUMBERS:
+      SETTINGS.stablePageNumbers = (SETTINGS.stablePageNumbers + 1) % 2;
       break;
     case ITEM_BOOK_PROGRESS_PERCENTAGE:
       SETTINGS.statusBarBookProgressPercentage = (SETTINGS.statusBarBookProgressPercentage + 1) % 2;
       break;
     case ITEM_TIME_LEFT:
-      optionPopup.show(StrId::STR_TIME_LEFT, timeLeftNames, TIME_LEFT_ITEMS, SETTINGS.statusBarTimeLeft,
-                       [this](int idx) {
-                         SETTINGS.statusBarTimeLeft = idx;
+      optionPopup.show(StrId::STR_TIME_LEFT, timeLeftNames, TIME_LEFT_ITEMS,
+                       choiceIndex(timeLeftValues, TIME_LEFT_ITEMS, SETTINGS.statusBarTimeLeft), [this](int idx) {
+                         SETTINGS.statusBarTimeLeft = timeLeftValues[idx];
                          SETTINGS.saveToFile();
                        });
       return;
     case ITEM_PROGRESS_BAR:
-      optionPopup.show(StrId::STR_PROGRESS_BAR, progressBarNames, PROGRESS_BAR_ITEMS, SETTINGS.statusBarProgressBar,
+      optionPopup.show(StrId::STR_PROGRESS_BAR, progressBarNames, PROGRESS_BAR_ITEMS,
+                       choiceIndex(progressBarValues, PROGRESS_BAR_ITEMS, SETTINGS.statusBarProgressBar),
                        [this](int idx) {
-                         SETTINGS.statusBarProgressBar = idx;
+                         SETTINGS.statusBarProgressBar = progressBarValues[idx];
                          SETTINGS.saveToFile();
                        });
       return;
@@ -155,10 +182,11 @@ void StatusBarSettingsActivity::handleSelection() {
                        });
       return;
     case ITEM_TITLE:
-      optionPopup.show(StrId::STR_TITLE, titleNames, TITLE_ITEMS, SETTINGS.statusBarTitle, [this](int idx) {
-        SETTINGS.statusBarTitle = idx;
-        SETTINGS.saveToFile();
-      });
+      optionPopup.show(StrId::STR_TITLE, titleNames, TITLE_ITEMS,
+                       choiceIndex(titleValues, TITLE_ITEMS, SETTINGS.statusBarTitle), [this](int idx) {
+                         SETTINGS.statusBarTitle = titleValues[idx];
+                         SETTINGS.saveToFile();
+                       });
       return;
     case ITEM_BATTERY:
       SETTINGS.statusBarBattery = (SETTINGS.statusBarBattery + 1) % 2;
@@ -186,6 +214,9 @@ bool StatusBarSettingsActivity::rowIsSwitch(const int index, bool& checked) {
     case ITEM_CHAPTER_PAGE_COUNT:
       checked = SETTINGS.statusBarChapterPageCount != 0;
       return true;
+    case ITEM_STABLE_PAGE_NUMBERS:
+      checked = SETTINGS.stablePageNumbers != 0;
+      return true;
     case ITEM_BOOK_PROGRESS_PERCENTAGE:
       checked = SETTINGS.statusBarBookProgressPercentage != 0;
       return true;
@@ -201,16 +232,19 @@ std::string StatusBarSettingsActivity::rowValueText(const int index) {
   switch (index) {
     case ITEM_CHAPTER_PAGE_COUNT:
       return SETTINGS.statusBarChapterPageCount ? tr(STR_SHOW) : tr(STR_HIDE);
+    case ITEM_STABLE_PAGE_NUMBERS:
+      return SETTINGS.stablePageNumbers ? tr(STR_SHOW) : tr(STR_HIDE);
     case ITEM_BOOK_PROGRESS_PERCENTAGE:
       return SETTINGS.statusBarBookProgressPercentage ? tr(STR_SHOW) : tr(STR_HIDE);
     case ITEM_TIME_LEFT:
-      return I18N.get(timeLeftNames[SETTINGS.statusBarTimeLeft]);
+      return I18N.get(timeLeftNames[choiceIndex(timeLeftValues, TIME_LEFT_ITEMS, SETTINGS.statusBarTimeLeft)]);
     case ITEM_PROGRESS_BAR:
-      return I18N.get(progressBarNames[SETTINGS.statusBarProgressBar]);
+      return I18N.get(
+          progressBarNames[choiceIndex(progressBarValues, PROGRESS_BAR_ITEMS, SETTINGS.statusBarProgressBar)]);
     case ITEM_PROGRESS_BAR_THICKNESS:
       return I18N.get(progressBarThicknessNames[SETTINGS.statusBarProgressBarThickness]);
     case ITEM_TITLE:
-      return I18N.get(titleNames[SETTINGS.statusBarTitle]);
+      return I18N.get(titleNames[choiceIndex(titleValues, TITLE_ITEMS, SETTINGS.statusBarTitle)]);
     case ITEM_BATTERY:
       return SETTINGS.statusBarBattery ? tr(STR_SHOW) : tr(STR_HIDE);
     case ITEM_XTC_STATUS_BAR:
@@ -229,8 +263,8 @@ void StatusBarSettingsActivity::buildScreen(UiScreen& screen) {
   // The preview is pinned directly above the hints (see render()), so the band
   // is just the bar + its label, not a floating gap.
   const int statusBarHeight = UITheme::getInstance().getStatusBarHeight();
-  const auto previewFooter =
-      static_cast<int16_t>(statusBarHeight + verticalPreviewTextPadding + metrics.verticalSpacing);
+  const auto previewFooter = static_cast<int16_t>(statusBarHeight + previewLabelGap +
+                                                  renderer.getLineHeight(UI_10_FONT_ID) + metrics.verticalSpacing * 2);
   screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                                                 static_cast<int16_t>(metrics.buttonHintsHeight + previewFooter), 0});
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
@@ -241,12 +275,12 @@ void StatusBarSettingsActivity::buildScreen(UiScreen& screen) {
   // items/values vector on every render.
   for (int i = 0; i < visibleItemCount; i++) {
     bool checked = false;
-    rowItems_[i].toggle = rowIsSwitch(i, checked);
+    rowItems_[i].toggle = rowIsSwitch(itemAt(i), checked);
     if (rowItems_[i].toggle) {
       rowItems_[i].toggleChecked = checked;
       rowValues_[i].clear();
     } else {
-      rowValues_[i] = rowValueText(i);
+      rowValues_[i] = rowValueText(itemAt(i));
     }
     rowItems_[i].value = rowValues_[i].empty() ? nullptr : rowValues_[i].c_str();
   }
@@ -278,7 +312,13 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
 
   renderUi();
 
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_TOGGLE), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+  // Rows with more than two choices open a list, so they "Select" rather than "Toggle".
+  const int selectedItem = itemAt(nav.selected);
+  const bool opensList = selectedItem == ITEM_PROGRESS_BAR || selectedItem == ITEM_PROGRESS_BAR_THICKNESS ||
+                         selectedItem == ITEM_TITLE || selectedItem == ITEM_TIME_LEFT ||
+                         selectedItem == ITEM_XTC_STATUS_BAR;
+  const auto labels = mappedInput.mapLabels(tr(STR_BACK), opensList ? tr(STR_SELECT) : tr(STR_TOGGLE), tr(STR_DIR_UP),
+                                            tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   std::string title;
@@ -288,14 +328,23 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
     title = tr(STR_EXAMPLE_CHAPTER);
   }
 
-  // Anchor the preview as a footer directly above the button hints.
-  // A plausible rest of a chapter, so the preview shows the slot.
-  GUI.drawStatusBar(renderer, 75, 8, 32, title, metrics.buttonHintsHeight, 0, false, false, false, 13 * 60);
+  // Anchor the preview as a footer directly above the button hints, with CrossInk's sample
+  // time left: 1h 20m for the chapter, 3h 40m for the book.
+  int previewTimeLeft = -1;
+  if (SETTINGS.statusBarTimeLeft == CrossPointSettings::TIME_LEFT_CHAPTER) {
+    previewTimeLeft = 80 * 60;
+  } else if (SETTINGS.statusBarTimeLeft == CrossPointSettings::TIME_LEFT_BOOK) {
+    previewTimeLeft = 220 * 60;
+  }
+  const int previewPadding = metrics.buttonHintsHeight + metrics.verticalSpacing;
+  GUI.drawStatusBar(renderer, 75, 8, 32, title, previewPadding, 0, false, false, false, previewTimeLeft,
+                    stablePagesAvailable ? 120 : 0, stablePagesAvailable ? 540 : 0);
 
-  renderer.drawCenteredText(UI_10_FONT_ID,
-                            renderer.getScreenHeight() - UITheme::getInstance().getStatusBarHeight() -
-                                metrics.buttonHintsHeight - verticalPreviewTextPadding,
-                            tr(STR_PREVIEW));
+  // The label sits left, previewLabelGap above the bar, as in CrossInk.
+  renderer.drawText(UI_10_FONT_ID, metrics.contentSidePadding,
+                    renderer.getScreenHeight() - UITheme::getInstance().getStatusBarHeight() - previewPadding -
+                        previewLabelGap - renderer.getLineHeight(UI_10_FONT_ID),
+                    tr(STR_PREVIEW));
 
   renderer.displayBuffer();
 }

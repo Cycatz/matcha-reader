@@ -545,9 +545,17 @@ to that book only.
   at the bottom of the page.
 
 - **Customise Status Bar**: The line of information at the edge of the page while you read. Set it up one item at a
-  time: chapter page count, book progress percentage, progress bar (book, chapter or hidden) and its thickness, title,
-  battery, the status bar for XTC files, and the clock when the device knows the time.
-  - **Time Left**: an estimate of the reading time left in the chapter or the book (default: hidden). It is shown before the page count, e.g. "12 min". It learns from how long you stay on each page as you turn forward, ignoring pages you skip past in under 2 seconds or leave open for more than 30 minutes. A page left open much longer than your usual pace counts as about three times your average. Each book keeps its own reading speed, measured against how much of the book's text you get through, so it stays right when you change the font size or margins. The estimate appears once about five pages have been timed.
+  time, in CrossInk's order: chapter page count, stable page numbers, book progress percentage, progress bar (hidden,
+  book or chapter) and its thickness, title, time left, battery, the status bar for XTC files, and the clock when the
+  device knows the time.
+  - **Stable Page Numbers**: page numbers that stay the same whatever the font, size or margins, shown after the
+    chapter page count (e.g. "8/32  120/540  75%"). Only books that carry CrossInk's page map
+    (`META-INF/x-locations.json` inside the EPUB) have them, so on the device the row shows only while the last book
+    you opened has them.
+  - With the **Dashboard** theme the status bar looks the same as CrossInk's: battery, then time left, on the left,
+    the title in the middle, and the page count and percent on the right. Time left reads like "45m" or "1h 20m", and
+    "Calculating..." until enough pages have been timed. A bookmarked page shows a ribbon at the far left.
+  - **Time Left**: an estimate of the reading time left in the chapter or the book (default: hidden). With other themes it is shown before the page count, e.g. "12 min". It learns from how long you stay on each page as you turn forward, ignoring pages you skip past in under 2 seconds or leave open for more than 30 minutes. A page left open much longer than your usual pace counts as about three times your average. Each book keeps its own reading speed, measured against how much of the book's text you get through, so it stays right when you change the font size or margins. The estimate appears once about five pages have been timed.
 
 #### 3.6.7 Controls
 

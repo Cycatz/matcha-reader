@@ -10,8 +10,8 @@ class StatusBarSettingsActivity final : public UiListActivity {
   explicit StatusBarSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
   // Must equal ITEM_COUNT in the .cpp (static_assert'd there) — the max
-  // possible row count (RTC-equipped devices show all of them).
-  static constexpr int MAX_STATUS_BAR_ITEMS = 9;
+  // possible row count.
+  static constexpr int MAX_STATUS_BAR_ITEMS = 10;
 
   void onEnter() override;
   void render(RenderLock&&) override;
@@ -19,9 +19,12 @@ class StatusBarSettingsActivity final : public UiListActivity {
  private:
   OptionPopup optionPopup;
 
-  // Decided in onEnter() based on halClock.hasTime(): the clock row needs a readable clock,
-  // which an RTC-less board still has through the system clock.
+  // Decided in onEnter(): the stable page numbers row needs a book that has them, and the clock
+  // row a readable clock, which an RTC-less board still has through the system clock.
   int visibleItemCount = 0;
+  bool stablePagesAvailable = false;
+  // Menu item shown at a visible row.
+  int itemAt(int visibleIndex) const;
 
   int listCount() const override { return visibleItemCount; }
   void buildScreen(UiScreen& screen) override;

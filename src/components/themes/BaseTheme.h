@@ -355,10 +355,14 @@ class BaseTheme {
   static void drawSelectionActions(const GfxRenderer& renderer, Rect rect, int anchorX = -1, bool pointUp = false);
   virtual Rect drawPopup(const GfxRenderer& renderer, const char* message) const;
   virtual void fillPopupProgress(const GfxRenderer& renderer, const Rect& layout, const int progress) const;
-  static void drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage, const int pageCount,
-                            std::string title, const int paddingBottom = 0, const int textYOffset = 0,
-                            const bool fillMargin = true, const bool isPageBookmarked = false,
-                            const bool pageCountEstimated = false, int timeLeftSeconds = -1);
+  // timeLeftSeconds: -1 when there is no time left to show, TIME_LEFT_CALCULATING while the
+  // reading pace is still being learned. stableCurrentPage and
+  // stablePageCount are the book's stable page numbers, 0 when it has none.
+  virtual void drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
+                             const int pageCount, std::string title, const int paddingBottom = 0,
+                             const int textYOffset = 0, const bool fillMargin = true,
+                             const bool isPageBookmarked = false, const bool pageCountEstimated = false,
+                             int timeLeftSeconds = -1, int stableCurrentPage = 0, int stablePageCount = 0) const;
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
                              int contentStartX = 0, int contentWidth = 0) const;
@@ -369,6 +373,7 @@ class BaseTheme {
 
   // Shared constants and helpers for battery drawing (used by all themes)
   static constexpr int batteryPercentSpacing = 4;
+  static constexpr int TIME_LEFT_CALCULATING = -2;
   static void drawBatteryOutline(const GfxRenderer& renderer, int x, int y, int battWidth, int rectHeight);
   static void drawBatteryLightningBolt(const GfxRenderer& renderer, int boltX, int boltY);
 

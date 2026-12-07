@@ -146,6 +146,8 @@ A wallpaper over the page you were reading. The book shows through. See [Guide �
 
 The Dashboard theme and sleep screen come from [CrossInk](https://github.com/uxjulia/CrossInk) v1.4.0.1. Home shows the last book's cover with its reading stats: reading time, time left, progress, pages per minute, sessions and average session. The X3 shows daily average, start date and estimated finish date in place of sessions and average session. Below the cover are the title and chapter, and at the bottom total reading time and books read (on the X3: day streak and reader type). The Dashboard sleep screen shows the same layout on black. Pick them in **Settings → Display → UI Theme** and **Settings → Sleep → Sleep Screen**.
 
+With the Dashboard theme the reader's status bar also looks like CrossInk's. With every theme, **Customise Status Bar** lists its items and choices in CrossInk's order and offers CrossInk's stable page numbers for books that carry its page map.
+
 These stats use CrossInk's own files, so stats CrossInk recorded on the same card show up. They are separate from Insights and are not synced. See [Guide §3.1.2](USER_GUIDE.md#312-dashboard-theme).
 
 The interface font is [Inter](https://rsms.me/inter/) in every theme, as in CrossInk.

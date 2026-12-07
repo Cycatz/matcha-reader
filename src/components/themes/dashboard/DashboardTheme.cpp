@@ -1,10 +1,13 @@
 #include "DashboardTheme.h"
 
 #include <Bitmap.h>
+#include <BoardConfig.h>
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
+#include <HalClock.h>
 #include <HalGPIO.h>
+#include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -15,6 +18,7 @@
 #include <iterator>
 #include <utility>
 
+#include "CrossPointSettings.h"
 #include "RecentBook.h"
 #include "activities/home/EpubProgressUtil.h"
 #include "components/UITheme.h"
@@ -479,4 +483,190 @@ void DashboardTheme::drawSleepScreen(const GfxRenderer& renderer, const RecentBo
   drawDashboardStats(renderer, coverRect, stats, false);
   drawBookText(renderer, coverRect, book, stats.chapterTitle, false);
   drawFooterStats(renderer, coverRect, stats.global, false);
+}
+
+namespace {
+// Width as CrossInk measures it: the glyphs' ink bounds. The renderer sums advances instead when
+// the font has a fallback (the small font falls back to CJK), which is up to a pixel wider.
+// Text outside ASCII keeps the renderer's measure, since its glyphs may come from the fallback.
+int statusTextWidth(const GfxRenderer& renderer, const char* text) {
+  for (const char* p = text; *p != '\0'; ++p) {
+    if (static_cast<unsigned char>(*p) >= 0x80) return renderer.getTextWidth(SMALL_FONT_ID, text);
+  }
+  const auto it = renderer.getFontMap().find(SMALL_FONT_ID);
+  if (it == renderer.getFontMap().end()) return renderer.getTextWidth(SMALL_FONT_ID, text);
+  int width = 0;
+  int height = 0;
+  it->second.getTextDimensions(text, &width, &height);
+  return width;
+}
+
+// CrossInk's compact time left: "<1m", "45m", "2h", "1h 20m".
+void formatCompactTimeLeft(const int seconds, char* out, const size_t outSize) {
+  if (seconds < 60) {
+    snprintf(out, outSize, "%s", tr(STR_TIME_LEFT_COMPACT_UNDER_MIN));
+    return;
+  }
+  const int minutes = (seconds + 30) / 60;
+  if (minutes < 60) {
+    snprintf(out, outSize, tr(STR_TIME_LEFT_COMPACT_MIN), minutes);
+  } else if (minutes % 60 == 0) {
+    snprintf(out, outSize, tr(STR_TIME_LEFT_COMPACT_H), minutes / 60);
+  } else {
+    snprintf(out, outSize, tr(STR_TIME_LEFT_COMPACT_H_MIN), minutes / 60, minutes % 60);
+  }
+}
+}  // namespace
+
+void DashboardTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
+                                   const int pageCount, std::string title, const int paddingBottom,
+                                   const int textYOffset, const bool /*fillMargin*/, const bool isPageBookmarked,
+                                   const bool /*pageCountEstimated*/, const int timeLeftSeconds,
+                                   const int stableCurrentPage, const int stablePageCount) const {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
+  renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
+                                   &orientedMarginLeft);
+  const auto sb = SETTINGS.statusBarSpec();
+  // Rounded panels also keep the side clusters out of their bottom corners (0 on the X3 and X4).
+  const int corner = BoardConfig::ACTIVE.bottomCornerRadius != 0 ? BoardConfig::ACTIVE.bottomCornerRadius
+                                                                 : BoardConfig::ACTIVE.cornerRadius;
+  const int sideMarginLeft = std::max(orientedMarginLeft, corner);
+  const int sideMarginRight = std::max(orientedMarginRight, corner);
+
+  const int screenWidth = renderer.getScreenWidth();
+  const int screenHeight = renderer.getScreenHeight();
+  int textY = screenHeight - UITheme::getInstance().getStatusBarHeight() - orientedMarginBottom - paddingBottom - 4 +
+              BoardConfig::ACTIVE.statusBarOffsetY;
+
+  int rightClusterWidth = 0;
+  const bool showStable = sb.showStablePageNumbers && stableCurrentPage > 0 && stablePageCount > 0;
+  if (sb.showBookProgressPercent || sb.showChapterPageCount || showStable) {
+    char progressStr[48];
+    if (sb.showChapterPageCount && showStable && sb.showBookProgressPercent) {
+      snprintf(progressStr, sizeof(progressStr), "%d/%d  %d/%d  %.0f%%", currentPage, pageCount, stableCurrentPage,
+               stablePageCount, bookProgress);
+    } else if (sb.showChapterPageCount && showStable) {
+      snprintf(progressStr, sizeof(progressStr), "%d/%d  %d/%d", currentPage, pageCount, stableCurrentPage,
+               stablePageCount);
+    } else if (sb.showChapterPageCount && sb.showBookProgressPercent) {
+      snprintf(progressStr, sizeof(progressStr), "%d/%d  %.0f%%", currentPage, pageCount, bookProgress);
+    } else if (showStable && sb.showBookProgressPercent) {
+      snprintf(progressStr, sizeof(progressStr), "%d/%d  %.0f%%", stableCurrentPage, stablePageCount, bookProgress);
+    } else if (sb.showBookProgressPercent) {
+      snprintf(progressStr, sizeof(progressStr), "%.0f%%", bookProgress);
+    } else if (showStable) {
+      snprintf(progressStr, sizeof(progressStr), "%d/%d", stableCurrentPage, stablePageCount);
+    } else {
+      snprintf(progressStr, sizeof(progressStr), "%d/%d", currentPage, pageCount);
+    }
+    rightClusterWidth = statusTextWidth(renderer, progressStr);
+    renderer.drawText(SMALL_FONT_ID,
+                      screenWidth - metrics.statusBarHorizontalMargin - sideMarginRight - rightClusterWidth, textY,
+                      progressStr);
+  }
+
+  if (sb.showsProgressBar()) {
+    const int progressBarMaxWidth = screenWidth - orientedMarginLeft - orientedMarginRight;
+    const int progressBarY = screenHeight - orientedMarginBottom - sb.progressBarHeightPx - paddingBottom;
+    size_t progress;
+    if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
+      progress = static_cast<size_t>(bookProgress);
+    } else {
+      progress = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) * 100 : 0;
+    }
+    const int barWidth = progressBarMaxWidth * progress / 100;
+    renderer.fillRect(orientedMarginLeft, progressBarY, barWidth, sb.progressBarHeightPx, true);
+  }
+
+  // Bookmark ribbon at the far left; the battery follows it.
+  constexpr int bmIconW = 9;
+  constexpr int bmIconH = 14;
+  constexpr int bmIconGap = 4;
+  constexpr int bmNotchDepth = 5;
+  constexpr int statusItemGap = 8;
+  const int leftClusterX = metrics.statusBarHorizontalMargin + sideMarginLeft + 1;
+  int leftClusterWidth = isPageBookmarked ? (bmIconW + bmIconGap) : 0;
+  if (isPageBookmarked) {
+    const int bmX = leftClusterX;
+    // +5 lines the ribbon up with the battery body, which sits 6 px below the text line.
+    const int bmY = textY + (metrics.batteryHeight - bmIconH) / 2 + 5;
+    renderer.fillRect(bmX, bmY, bmIconW, bmIconH, true);
+    const int xNotch[3] = {bmX, bmX + bmIconW, bmX + bmIconW / 2};
+    const int yNotch[3] = {bmY + bmIconH, bmY + bmIconH, bmY + bmIconH - bmNotchDepth};
+    renderer.fillPolygon(xNotch, yNotch, 3, false);
+  }
+
+  if (sb.showBattery) {
+    const int batteryX = leftClusterX + leftClusterWidth;
+    const uint16_t percentage = powerManager.getBatteryPercentage();
+    int batteryWidth = metrics.batteryWidth;
+    if (sb.showBatteryPercent) {
+      char batteryPercent[8];
+      snprintf(batteryPercent, sizeof(batteryPercent), "%u%%", static_cast<unsigned>(percentage));
+      renderer.drawText(SMALL_FONT_ID, batteryX + batteryPercentSpacing + metrics.batteryWidth, textY, batteryPercent);
+      batteryWidth += batteryPercentSpacing + statusTextWidth(renderer, batteryPercent);
+    }
+    const int iconY = textY + 6;
+    drawBatteryOutline(renderer, batteryX, iconY, metrics.batteryWidth, metrics.batteryHeight);
+    fillBatteryIcon(renderer, Rect{batteryX, iconY, metrics.batteryWidth, metrics.batteryHeight}, percentage);
+    leftClusterWidth += batteryWidth;
+  }
+
+  if (sb.timeLeftMode != CrossPointSettings::TIME_LEFT_HIDE &&
+      (timeLeftSeconds >= 0 || timeLeftSeconds == TIME_LEFT_CALCULATING)) {
+    char timeLeft[24];
+    if (timeLeftSeconds >= 0) {
+      formatCompactTimeLeft(timeLeftSeconds, timeLeft, sizeof(timeLeft));
+    } else {
+      snprintf(timeLeft, sizeof(timeLeft), "%s", tr(STR_TIME_LEFT_CALCULATING));
+    }
+    const int gap = leftClusterWidth > 0 ? statusItemGap : 0;
+    renderer.drawText(SMALL_FONT_ID, leftClusterX + leftClusterWidth + gap, textY, timeLeft);
+    leftClusterWidth += gap + statusTextWidth(renderer, timeLeft);
+  }
+
+  // Matcha's status bar clock (CrossInk has none here): next to the side clusters, as on other themes.
+  if (sb.showsClock() && halClock.hasTime()) {
+    char timeBuf[9];
+    if (halClock.formatTime(timeBuf, sizeof(timeBuf), sb.clock12h)) {
+      const int clockWidth = statusTextWidth(renderer, timeBuf);
+      if (sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT) {
+        const int gap = leftClusterWidth > 0 ? statusItemGap : 0;
+        renderer.drawText(SMALL_FONT_ID, leftClusterX + leftClusterWidth + gap, textY, timeBuf);
+        leftClusterWidth += gap + clockWidth;
+      } else {
+        const int gap = rightClusterWidth > 0 ? statusItemGap : 0;
+        renderer.drawText(
+            SMALL_FONT_ID,
+            screenWidth - metrics.statusBarHorizontalMargin - sideMarginRight - rightClusterWidth - gap - clockWidth,
+            textY, timeBuf);
+        rightClusterWidth += gap + clockWidth;
+      }
+    }
+  }
+
+  if (!title.empty()) {
+    textY -= textYOffset;
+    // Center the title on the screen, or in the space between the side clusters when it does not fit.
+    const int renderableWidth =
+        screenWidth - (metrics.statusBarHorizontalMargin * 2) - orientedMarginLeft - orientedMarginRight;
+    const int titleMarginLeft = leftClusterWidth + 30;
+    const int titleMarginRight = rightClusterWidth + 30;
+    int titleMarginLeftAdjusted = std::max(titleMarginLeft, titleMarginRight);
+    int availableTitleSpace = renderableWidth - 2 * titleMarginLeftAdjusted;
+    int titleWidth = statusTextWidth(renderer, title.c_str());
+    if (titleWidth > availableTitleSpace) {
+      availableTitleSpace = renderableWidth - titleMarginLeft - titleMarginRight;
+      titleMarginLeftAdjusted = titleMarginLeft;
+    }
+    if (titleWidth > availableTitleSpace) {
+      title = renderer.truncatedText(SMALL_FONT_ID, title.c_str(), availableTitleSpace);
+      titleWidth = statusTextWidth(renderer, title.c_str());
+    }
+    renderer.drawText(SMALL_FONT_ID,
+                      titleMarginLeftAdjusted + metrics.statusBarHorizontalMargin + orientedMarginLeft +
+                          (availableTitleSpace - titleWidth) / 2,
+                      textY, title.c_str());
+  }
 }

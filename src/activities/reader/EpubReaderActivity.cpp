@@ -71,6 +71,7 @@
 #include "SdCardFont.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
+#include "StableReferencePages.h"
 #include "VerticalClipCells.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/reader/AiActivity.h"
@@ -5978,8 +5979,20 @@ void EpubReaderActivity::renderStatusBar() const {
       timeLeftSeconds = readingPace.secondsForProgress(std::max(0.0f, 10000.0f - bookProgress * 100.0f));
     }
   }
+  if (sb.timeLeftMode != CrossPointSettings::TIME_LEFT_HIDE && timeLeftSeconds < 0) {
+    timeLeftSeconds = BaseTheme::TIME_LEFT_CALCULATING;
+  }
+  // Checked even when hidden: the status bar settings offer the option only for books that have them.
+  const auto& referencePages = StableReferencePages::forBook(*epub, sb.showStablePageNumbers);
+  uint32_t stablePage = 0;
+  uint32_t stablePageCount = 0;
+  if (sb.showStablePageNumbers && sectionPageCount > 0) {
+    referencePages.resolve(currentSpineIndex,
+                           static_cast<float>(sectionPage - 1) / static_cast<float>(sectionPageCount), stablePage,
+                           stablePageCount);
+  }
   GUI.drawStatusBar(renderer, bookProgress, currentPage, pageCount, title, 0, textYOffset, true, currentPageBookmarked,
-                    building, timeLeftSeconds);
+                    building, timeLeftSeconds, static_cast<int>(stablePage), static_cast<int>(stablePageCount));
 }
 
 ReaderRenderSpec EpubReaderActivity::readerSpec(const uint16_t viewportWidth, const uint16_t viewportHeight) const {

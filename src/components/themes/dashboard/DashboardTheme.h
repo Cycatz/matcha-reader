@@ -45,6 +45,13 @@ class DashboardTheme : public LyraTheme {
  public:
   void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
                        const char* btn4) const override;
+  // CrossInk's reader status bar: battery, bookmark and time left on the left, page count and
+  // percent on the right, title centered.
+  // Defaults come from the BaseTheme declaration.
+  void drawStatusBar(GfxRenderer& renderer, float bookProgress, int currentPage, int pageCount, std::string title,
+                     int paddingBottom, int textYOffset, bool fillMargin, bool isPageBookmarked,
+                     bool pageCountEstimated, int timeLeftSeconds, int stableCurrentPage,
+                     int stablePageCount) const override;
 
   // Home, inside `content` (the area under the header). The cover is drawn apart so Home can keep a
   // snapshot of just that rect; book is null when there is no recent book.

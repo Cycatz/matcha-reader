@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <HalStorage.h>
+#include <HalUsbSerial.h>
 #include <I18n.h>
 #include <LibraryBuilder.h>
 #include <Logging.h>
@@ -17,40 +18,13 @@
 #include "network/UsbTransferProtocol.h"
 #include "util/BookCacheUtils.h"
 
-#if !defined(SIMULATOR) && defined(ARDUINO_USB_CDC_ON_BOOT) && ARDUINO_USB_CDC_ON_BOOT
-#include <hal/usb_serial_jtag_ll.h>
-#define USB_TRANSFER_HWCDC 1
-#else
-#define USB_TRANSFER_HWCDC 0
-#endif
-
 namespace fui = freeink::ui;
 using usbtransfer::Session;
 
 namespace {
-// The RX queue holds one whole frame, so a host that waits for each reply never overruns it,
-// even while the render task holds the CPU. Restored to the core's default on exit.
-constexpr size_t RX_BUFFER_BYTES = usbtransfer::MAX_FRAME + 512;
-constexpr size_t DEFAULT_RX_BUFFER_BYTES = 256;
-// Longer than main.cpp's 1 ms: replies must not be cut short while the host is reading.
-constexpr uint32_t TX_TIMEOUT_MS = 20;
 constexpr unsigned long FRAME_GAP_RESET_MS = 500;
 constexpr unsigned long PROGRESS_REFRESH_MS = 2000;
 constexpr unsigned long READ_BUDGET_MS = 30;
-
-bool setRxBuffer(const size_t bytes) {
-#if USB_TRANSFER_HWCDC
-  // The queue is rebuilt here; keep the RX interrupt off meanwhile so it never writes to a freed
-  // queue. The USB FIFO holds the host back with NAKs until it is on again.
-  usb_serial_jtag_ll_disable_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_OUT_RECV_PKT);
-  const size_t got = logSerial.setRxBufferSize(bytes);
-  usb_serial_jtag_ll_ena_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_OUT_RECV_PKT);
-  return got == bytes;
-#else
-  (void)bytes;
-  return true;
-#endif
-}
 
 // The SD card through HalStorage.
 class HalFileStore final : public usbtransfer::FileStore {
@@ -95,19 +69,22 @@ class HalFileStore final : public usbtransfer::FileStore {
 
 class SerialSink final : public usbtransfer::FrameSink {
  public:
-  void send(const uint8_t* frame, size_t len) override {
-    const size_t sent = logSerial.write(frame, len);
-    // No log line: the port is the protocol now. The host times out and repeats the request.
-    (void)sent;
-  }
+  explicit SerialSink(HalUsbSerial& port) : port(port) {}
+  // A short write gets no log line: the port is the protocol now. The host times out and
+  // repeats the request.
+  void send(const uint8_t* frame, size_t len) override { port.write(frame, len); }
+
+ private:
+  HalUsbSerial& port;
 };
 }  // namespace
 
 // Everything the transfer needs, allocated once on entry: the frame buffer (one 4 KB chunk)
 // and the session's reply buffer. Nothing grows with file size.
 struct UsbTransferActivity::Link {
+  HalUsbSerial port;
   HalFileStore store;
-  SerialSink sink;
+  SerialSink sink{port};
   Session session{store, sink};
   uint8_t frame[usbtransfer::MAX_FRAME];
   usbtransfer::FrameParser parser{frame, sizeof(frame)};
@@ -132,22 +109,13 @@ void UsbTransferActivity::onEnter() {
     return;
   }
   LOG_INF("USBX", "USB Transfer open; muting serial log");
-  setLogSerialMuted(true);
-#ifndef ENABLE_SERIAL_LOG
-  logSerial.begin(115200);
-#endif
-  if (!setRxBuffer(RX_BUFFER_BYTES)) {
-    setRxBuffer(DEFAULT_RX_BUFFER_BYTES);
-    setLogSerialMuted(false);
-    LOG_ERR("USBX", "OOM: USB serial RX buffer");
+  if (!link->port.ok()) {
     link.reset();
+    LOG_ERR("USBX", "OOM: USB serial RX buffer");
     linkFailed = true;
     requestUpdate();
     return;
   }
-#if USB_TRANSFER_HWCDC
-  logSerial.setTxTimeoutMs(TX_TIMEOUT_MS);
-#endif
   requestUpdate();
 }
 
@@ -155,11 +123,6 @@ void UsbTransferActivity::onExit() {
   if (link) {
     link->session.abortFile();
     link.reset();
-#if USB_TRANSFER_HWCDC
-    logSerial.setTxTimeoutMs(1);  // main.cpp's value
-#endif
-    setRxBuffer(DEFAULT_RX_BUFFER_BYTES);
-    setLogSerialMuted(false);
     LOG_INF("USBX", "USB Transfer closed");
   }
   Activity::onExit();
@@ -172,13 +135,11 @@ void UsbTransferActivity::loop() {
   }
   if (!link) return;
 
-#if USB_TRANSFER_HWCDC
   uint8_t chunk[128];
   const unsigned long start = millis();
   while (millis() - start < READ_BUDGET_MS) {
-    const int available = logSerial.available();
-    if (available <= 0) break;
-    const size_t n = logSerial.read(chunk, std::min(static_cast<size_t>(available), sizeof(chunk)));
+    const size_t n = link->port.read(chunk, sizeof(chunk));
+    if (n == 0) break;
     link->lastByteMs = millis();
     for (size_t off = 0; off < n;) {
       size_t used = 0;
@@ -191,7 +152,6 @@ void UsbTransferActivity::loop() {
       }
     }
   }
-#endif
   // A frame cut off mid-way (cable pulled, host restarted) must not swallow the next one.
   if (link->parser.midFrame() && millis() - link->lastByteMs > FRAME_GAP_RESET_MS) link->parser.reset();
 

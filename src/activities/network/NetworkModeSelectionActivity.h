@@ -1,17 +1,9 @@
 #pragma once
 
 #include <BoardConfig.h>
+#include <HalUsbSerial.h>
 
 #include "activities/UiListActivity.h"
-
-// USB Transfer talks over the native USB Serial/JTAG port behind Serial. Boards with USB Drive
-// (MSC) offer that instead, and Sticky's USB-C port is a UART bridge.
-#if defined(SIMULATOR) || \
-    (defined(FREEINK_SERIAL_HAS_TX_TIMEOUT) && FREEINK_SERIAL_HAS_TX_TIMEOUT && !FREEINK_CAP_USB_MSC)
-#define MATCHA_USB_TRANSFER 1
-#else
-#define MATCHA_USB_TRANSFER 0
-#endif
 
 enum class NetworkMode { JOIN_NETWORK, CONNECT_CALIBRE, CREATE_HOTSPOT, USB_DRIVE, USB_TRANSFER };
 
@@ -31,9 +23,9 @@ class NetworkModeSelectionActivity final : public UiListActivity {
   explicit NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
 #if FREEINK_CAP_USB_MSC
-  static constexpr int MENU_ITEM_COUNT = 4 + MATCHA_USB_TRANSFER;
+  static constexpr int MENU_ITEM_COUNT = 4 + MATCHA_CAP_USB_TRANSFER;
 #else
-  static constexpr int MENU_ITEM_COUNT = 3 + MATCHA_USB_TRANSFER;
+  static constexpr int MENU_ITEM_COUNT = 3 + MATCHA_CAP_USB_TRANSFER;
 #endif
 
   void onModeSelected(NetworkMode mode);

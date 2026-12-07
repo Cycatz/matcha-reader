@@ -11,42 +11,53 @@
 namespace fui = freeink::ui;
 
 namespace {
+// One entry per line, so the board-specific rows read the same way.
+// clang-format off
 constexpr StrId menuItems[NetworkModeSelectionActivity::MENU_ITEM_COUNT] = {
-    StrId::STR_JOIN_NETWORK, StrId::STR_CALIBRE_WIRELESS, StrId::STR_CREATE_HOTSPOT,
+    StrId::STR_JOIN_NETWORK,
+    StrId::STR_CALIBRE_WIRELESS,
+    StrId::STR_CREATE_HOTSPOT,
 #if FREEINK_CAP_USB_MSC
     StrId::STR_USB_DRIVE,
 #endif
-#if MATCHA_USB_TRANSFER
+#if MATCHA_CAP_USB_TRANSFER
     StrId::STR_USB_TRANSFER,
 #endif
 };
 constexpr StrId menuDescs[NetworkModeSelectionActivity::MENU_ITEM_COUNT] = {
-    StrId::STR_JOIN_DESC,         StrId::STR_CALIBRE_DESC, StrId::STR_HOTSPOT_DESC,
+    StrId::STR_JOIN_DESC,
+    StrId::STR_CALIBRE_DESC,
+    StrId::STR_HOTSPOT_DESC,
 #if FREEINK_CAP_USB_MSC
     StrId::STR_USB_DRIVE_DESC,
 #endif
-#if MATCHA_USB_TRANSFER
+#if MATCHA_CAP_USB_TRANSFER
     StrId::STR_USB_TRANSFER_DESC,
 #endif
 };
 constexpr UIIcon menuIcons[NetworkModeSelectionActivity::MENU_ITEM_COUNT] = {
-    UIIcon::Wifi, UIIcon::Library, UIIcon::Hotspot,
+    UIIcon::Wifi,
+    UIIcon::Library,
+    UIIcon::Hotspot,
 #if FREEINK_CAP_USB_MSC
     UIIcon::Usb,
 #endif
-#if MATCHA_USB_TRANSFER
+#if MATCHA_CAP_USB_TRANSFER
     UIIcon::Usb,
 #endif
 };
 constexpr NetworkMode menuModes[NetworkModeSelectionActivity::MENU_ITEM_COUNT] = {
-    NetworkMode::JOIN_NETWORK, NetworkMode::CONNECT_CALIBRE, NetworkMode::CREATE_HOTSPOT,
+    NetworkMode::JOIN_NETWORK,
+    NetworkMode::CONNECT_CALIBRE,
+    NetworkMode::CREATE_HOTSPOT,
 #if FREEINK_CAP_USB_MSC
     NetworkMode::USB_DRIVE,
 #endif
-#if MATCHA_USB_TRANSFER
+#if MATCHA_CAP_USB_TRANSFER
     NetworkMode::USB_TRANSFER,
 #endif
 };
+// clang-format on
 }  // namespace
 
 NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)

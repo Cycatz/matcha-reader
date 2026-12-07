@@ -187,7 +187,7 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
     return;
   }
 #endif
-#if MATCHA_USB_TRANSFER
+#if MATCHA_CAP_USB_TRANSFER
   if (mode == NetworkMode::USB_TRANSFER) {
     auto activity = makeUniqueNoThrow<UsbTransferActivity>(renderer, mappedInput);
     if (!activity) {

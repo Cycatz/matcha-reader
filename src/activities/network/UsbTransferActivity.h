@@ -16,8 +16,10 @@ class UsbTransferActivity final : public Activity, private UiAppHost {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  bool preventAutoSleep() override { return true; }
-  bool skipLoopDelay() override { return true; }
+  // Only while a host is sending: an idle screen keeps the normal loop delay and auto-sleep.
+  // Sleeping goes through onExit(), which drops a half-received file.
+  bool preventAutoSleep() override { return hostActive(); }
+  bool skipLoopDelay() override { return hostActive(); }
 
  private:
   struct Link;
@@ -25,6 +27,7 @@ class UsbTransferActivity final : public Activity, private UiAppHost {
   static void transferScreen(UiScreen& screen, void* user);
   void buildTransferScreen(UiScreen& screen) const;
   void updateStatus();
+  bool hostActive() const;
 
   std::unique_ptr<Link> link;
   bool linkFailed = false;

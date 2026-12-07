@@ -28,6 +28,8 @@ constexpr unsigned long READ_BUDGET_MS = 30;
 // Inside a frame the next USB packet is microseconds away. Waiting for it beats leaving the loop:
 // the full FIFO would hold the host back for a whole main-loop pass per 64 bytes.
 constexpr unsigned long PACKET_WAIT_US = 2000;
+// The reader stays awake and polls without the loop delay only this long after the last byte.
+constexpr unsigned long ACTIVE_AFTER_BYTES_MS = 2 * 60 * 1000;
 
 // The SD card through HalStorage.
 class HalFileStore final : public usbtransfer::FileStore {
@@ -123,6 +125,10 @@ void UsbTransferActivity::onExit() {
     LOG_INF("USBX", "USB Transfer closed");
   }
   Activity::onExit();
+}
+
+bool UsbTransferActivity::hostActive() const {
+  return link && link->lastByteMs != 0 && millis() - link->lastByteMs < ACTIVE_AFTER_BYTES_MS;
 }
 
 void UsbTransferActivity::loop() {

@@ -1066,6 +1066,32 @@ void BaseTheme::fillPopupProgress(const GfxRenderer& renderer, const Rect& layou
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }
 
+void BaseTheme::formatStatusProgress(char* out, const size_t outSize, const bool showChapterPages,
+                                     const bool showPercent, const float bookProgress, const int currentPage,
+                                     const int pageCount, const int stableCurrentPage, const int stablePageCount) {
+  out[0] = '\0';
+  size_t used = 0;
+  const auto append = [&](const char* format, auto... args) {
+    if (used >= outSize) return;
+    const int n = snprintf(out + used, outSize - used, format, args...);
+    if (n > 0) used += static_cast<size_t>(n);
+  };
+  if (showChapterPages) append("%d/%d", currentPage, pageCount);
+  if (stablePageCount > 0) append(used > 0 ? "  %d/%d" : "%d/%d", stableCurrentPage, stablePageCount);
+  if (showPercent) append(used > 0 ? "  %.0f%%" : "%.0f%%", static_cast<double>(bookProgress));
+}
+
+int BaseTheme::statusProgressFill(const int maxWidth, const bool bookProgressMode, const float bookProgress,
+                                  const int currentPage, const int pageCount) {
+  size_t progress;
+  if (bookProgressMode) {
+    progress = static_cast<size_t>(bookProgress);
+  } else {
+    progress = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) * 100 : 0;
+  }
+  return maxWidth * progress / 100;
+}
+
 void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
                               const int pageCount, std::string title, const int paddingBottom, const int textYOffset,
                               const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated,
@@ -1099,22 +1125,9 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
     // Draw the estimate marker separately so it can use the next UI font size.
     const bool showEstimate = pageCountEstimated && sb.showChapterPageCount;
 
-    // The stable page numbers sit between the chapter page count and the percent.
-    char stableStr[24] = "";
-    if (showStable) {
-      snprintf(stableStr, sizeof(stableStr), "%d/%d", stableCurrentPage, stablePageCount);
-    }
-    if (sb.showChapterPageCount && showStable) {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d  %s", currentPage, pageCount, stableStr);
-    } else if (sb.showChapterPageCount) {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d", currentPage, pageCount);
-    } else {
-      snprintf(progressStr, sizeof(progressStr), "%s", stableStr);
-    }
-    if (sb.showBookProgressPercent) {
-      const size_t used = strlen(progressStr);
-      snprintf(progressStr + used, sizeof(progressStr) - used, used > 0 ? "  %.0f%%" : "%.0f%%", bookProgress);
-    }
+    formatStatusProgress(progressStr, sizeof(progressStr), sb.showChapterPageCount, sb.showBookProgressPercent,
+                         bookProgress, currentPage, pageCount, showStable ? stableCurrentPage : 0,
+                         showStable ? stablePageCount : 0);
 
     int progressTextWidth = renderer.getTextWidth(SMALL_FONT_ID, progressStr);
     const int estimateWidth = showEstimate ? renderer.getTextWidth(UI_10_FONT_ID, "~") : 0;
@@ -1156,14 +1169,9 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
     const int progressBarMaxWidth = renderer.getScreenWidth() - barMarginLeft - barMarginRight;
     const int progressBarY = renderer.getScreenHeight() - orientedMarginBottom - sb.progressBarHeightPx -
                              paddingBottom + (fillMargin ? 1 : 0);
-    size_t progress;
-    if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
-      progress = static_cast<size_t>(bookProgress);
-    } else {
-      // Chapter progress
-      progress = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) * 100 : 0;
-    }
-    const int barWidth = progressBarMaxWidth * progress / 100;
+    const int barWidth = statusProgressFill(
+        progressBarMaxWidth, sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS,
+        bookProgress, currentPage, pageCount);
     const int barHeight = sb.progressBarHeightPx + (fillMargin ? orientedMarginBottom - 1 : 0);
     renderer.fillRect(barMarginLeft, progressBarY, barWidth, barHeight, true);
   }

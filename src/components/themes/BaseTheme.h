@@ -378,6 +378,15 @@ class BaseTheme {
   static void drawBatteryLightningBolt(const GfxRenderer& renderer, int boltX, int boltY);
 
  protected:
+  // The status bar's page text, e.g. "8/32  120/540  75%": the chapter page count, the stable page
+  // numbers (only when stablePageCount > 0) and the book percent, each only when shown.
+  static void formatStatusProgress(char* out, size_t outSize, bool showChapterPages, bool showPercent,
+                                   float bookProgress, int currentPage, int pageCount, int stableCurrentPage,
+                                   int stablePageCount);
+  // Filled width of the status bar's progress bar: the book percent, or the chapter's pages.
+  static int statusProgressFill(int maxWidth, bool bookProgressMode, float bookProgress, int currentPage,
+                                int pageCount);
+
   // Prewarm the font cache for rows [first, end) of a list/menu before drawing them. Non-Latin
   // labels (Japanese file names, or the whole UI language set to Japanese) otherwise go through
   // FontDecompressor's single hot-group fallback: one full ~64KB group decompression per glyph

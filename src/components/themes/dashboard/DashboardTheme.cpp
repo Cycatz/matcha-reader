@@ -543,23 +543,9 @@ void DashboardTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgre
   const bool showStable = sb.showStablePageNumbers && stableCurrentPage > 0 && stablePageCount > 0;
   if (sb.showBookProgressPercent || sb.showChapterPageCount || showStable) {
     char progressStr[48];
-    if (sb.showChapterPageCount && showStable && sb.showBookProgressPercent) {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d  %d/%d  %.0f%%", currentPage, pageCount, stableCurrentPage,
-               stablePageCount, bookProgress);
-    } else if (sb.showChapterPageCount && showStable) {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d  %d/%d", currentPage, pageCount, stableCurrentPage,
-               stablePageCount);
-    } else if (sb.showChapterPageCount && sb.showBookProgressPercent) {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d  %.0f%%", currentPage, pageCount, bookProgress);
-    } else if (showStable && sb.showBookProgressPercent) {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d  %.0f%%", stableCurrentPage, stablePageCount, bookProgress);
-    } else if (sb.showBookProgressPercent) {
-      snprintf(progressStr, sizeof(progressStr), "%.0f%%", bookProgress);
-    } else if (showStable) {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d", stableCurrentPage, stablePageCount);
-    } else {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d", currentPage, pageCount);
-    }
+    formatStatusProgress(progressStr, sizeof(progressStr), sb.showChapterPageCount, sb.showBookProgressPercent,
+                         bookProgress, currentPage, pageCount, showStable ? stableCurrentPage : 0,
+                         showStable ? stablePageCount : 0);
     rightClusterWidth = statusTextWidth(renderer, progressStr);
     renderer.drawText(SMALL_FONT_ID,
                       screenWidth - metrics.statusBarHorizontalMargin - sideMarginRight - rightClusterWidth, textY,
@@ -569,13 +555,9 @@ void DashboardTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgre
   if (sb.showsProgressBar()) {
     const int progressBarMaxWidth = screenWidth - orientedMarginLeft - orientedMarginRight;
     const int progressBarY = screenHeight - orientedMarginBottom - sb.progressBarHeightPx - paddingBottom;
-    size_t progress;
-    if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
-      progress = static_cast<size_t>(bookProgress);
-    } else {
-      progress = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) * 100 : 0;
-    }
-    const int barWidth = progressBarMaxWidth * progress / 100;
+    const int barWidth = statusProgressFill(
+        progressBarMaxWidth, sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS,
+        bookProgress, currentPage, pageCount);
     renderer.fillRect(orientedMarginLeft, progressBarY, barWidth, sb.progressBarHeightPx, true);
   }
 

@@ -11,23 +11,30 @@ Run it with:
     API_KEY=change-me python ai_route.py
 
 and set the device's AI Server URL to http://<this host>:8000/reader with one header,
-X-Api-Key: change-me.
+X-Api-Key: change-me. The server refuses to start without API_KEY.
+
+The device sends the key in a header, so use HTTPS (for example behind a reverse proxy or a
+tunnel) or keep the server on your LAN.
 
 call_llm() is a placeholder. Put your model call there.
 """
 
 import os
+import sys
 
 from fastmcp import FastMCP
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 API_KEY = os.environ.get("API_KEY", "")
+if not API_KEY:
+    sys.exit("Set API_KEY: without it anyone who can reach this server can use your model.")
 BASE = "/reader"
 
 mcp = FastMCP("matcha-reader-ai")
 
 # The system prompt for every action. It may use the same {placeholders} as the prompts.
+# The Chinese rule in the first bullet is an example: edit it for the variety you read.
 SYSTEM = (
     "You are a reading companion on a small black-and-white e-ink screen.\n"
     "\n"
@@ -171,7 +178,7 @@ def call_llm(system: str, prompt: str) -> str:
 
 
 def authorised(request: Request) -> bool:
-    return not API_KEY or request.headers.get("x-api-key") == API_KEY
+    return request.headers.get("x-api-key") == API_KEY
 
 
 def fields(req: dict) -> dict:
@@ -221,8 +228,11 @@ async def run(request: Request) -> JSONResponse:
     if action:
         title, display, template = action["title"], action["display"], action["prompt"]
     else:
-        # A device action: its prompt arrives in "prompt", exactly as typed on the web page.
-        title, display, template = req.get("action") or "Ask AI", "panel", req.get("prompt", "")
+        title, display, template = req.get("action") or "Ask AI", "panel", ""
+    # A device action's prompt arrives in "prompt", exactly as typed on the web page. It wins even
+    # when the device action has the same name as one of ACTIONS.
+    if req.get("prompt"):
+        template = req["prompt"]
     prompt = fill(template, values) if template else values["page_text"]
     reply = {"title": title, "display": display, "text": call_llm(fill(SYSTEM, values), prompt)}
     # Every reply refreshes the device's cached menu, so edits to ACTIONS show one use later.

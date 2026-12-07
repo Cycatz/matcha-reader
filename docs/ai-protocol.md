@@ -8,12 +8,14 @@ does. An example server is in [examples/ai_route.py](examples/ai_route.py).
 
 Open the device's web page (File Transfer), go to **Settings**, and fill in the **AI** card:
 
-- **Server URL**: the base, for example `https://example.com/reader`. The reader calls
-  `<base>/actions` and `<base>/run`.
-- **Headers**: any number of name/value pairs sent with every request (an API key,
-  `CF-Access-Client-Id` and `CF-Access-Client-Secret` for Cloudflare Access, ...). Values are
-  write-only: the page shows "(unchanged)" for a saved value and never reads it back. On the card
-  they are stored obfuscated in `/.crosspoint/ai.json`, which the file manager and plugins cannot
+- **Server URL**: the base, for example `https://example.com/reader`. It must start with
+  `http://` or `https://`. The reader calls `<base>/actions` and `<base>/run`. Changing it
+  deletes the cached server actions.
+- **Headers**: up to 8 name/value pairs (more are dropped) sent with every request to the base
+  URL's origin (an API key, `CF-Access-Client-Id` and `CF-Access-Client-Secret` for Cloudflare
+  Access, ...). They never go to another host. Values are write-only: the page shows
+  "(unchanged)" for a saved value and never reads it back. They are stored obfuscated, not
+  encrypted, in `/.crosspoint/ai.json` on the SD card, which the file manager and plugins cannot
   read or write.
 - **Actions on this device**: optional actions with a name, a prompt and the context to send.
   They are listed first in the Ask AI menu, before the server's actions (see below).
@@ -59,7 +61,7 @@ The cache is filled in two ways:
 |---|---|
 | `id` | Sent back as `action`. Optional; defaults to `name`. |
 | `name` | The menu label. Entries without a name are skipped. |
-| `prompt` | Optional text sent back as `prompt`. |
+| `prompt` | Optional text sent back as `prompt`. Cut to 1 KB. |
 | `context` | The context groups to send (below). Missing means `["selection", "page"]`; `[]` sends none. |
 
 Other fields are ignored, so a server may add its own (the example server adds `title` and
@@ -72,12 +74,16 @@ At most 24 server actions are kept.
 Both kinds are listed; nothing is merged or overridden. A device action is sent with
 `action` = its name and `prompt` = the prompt typed on the web page, exactly as typed. The reader
 does not fill in placeholders: a prompt like `Explain {selected_text} simply` reaches the server
-as written, and the server substitutes what it wants from the request. The example server does
-this by replacing each `{name}` with the matching request field.
+as written, and the server substitutes what it wants from the request. The example server
+replaces the placeholders listed in its `PLACEHOLDERS` (`{selected_text}`, `{title}`, ...) with
+the matching request fields. When a request carries a non-empty `prompt`, the example server
+uses it even if `action` matches one of its own ids, so a device action named like a server
+action still runs its own prompt.
 
 ## `POST <base>/run`
 
-The request body is JSON, `Content-Type: application/json`, plus the configured headers.
+The request body is JSON, `Content-Type: application/json`, plus the configured headers and a
+`User-Agent` (some CDNs, such as Cloudflare, refuse requests without one).
 
 ```json
 {
@@ -146,18 +152,21 @@ it is sent empty (`""` is left out, a list is `[]`).
 | `url` | For `image`: the picture to show. |
 | `actions` | Optional. Replaces the cached action list (same shape as `GET /actions`). |
 
-The reply may be at most 16 KB. A status other than 200 shows "The AI server did not answer
-(code)".
+The reply may be at most 8 KB; the reader stops reading a larger one and shows "The AI server
+sent a reply the reader cannot read". A status other than 200 shows "The AI server did not answer
+(code)", and its body is not read.
 
 - **panel**: the floating panel over the page, the same as Translate and the dictionary. Long text
   is split into pages: Left / Right, the page buttons or a swipe.
 - **fullscreen**: the whole screen, title on top, paged the same way.
 - **toast**: a short popup over the page for 3 seconds (`text`, or `title` when `text` is
   empty), cut to one line. Any button closes it sooner.
-- **image**: the reader downloads `url` and shows it full screen until Back. Use a 480x800 1-bit
-  BMP (rotate it for landscape). A relative `url` is resolved against the base: `img.bmp` becomes
-  `<base>/img.bmp`, `/img.bmp` keeps only the base's scheme and host. The configured headers are
-  sent with the download too.
+- **image**: the reader downloads `url` and shows it full screen until Back. Send an
+  uncompressed BMP (1, 2, 4, 8, 24 or 32 bit); it is drawn scaled to the screen, which is 480x800
+  on the X4 (rotate it for landscape). A file that is not a BMP shows a blank screen until Back.
+  A relative `url` is resolved against the base: `img.bmp` becomes `<base>/img.bmp`, `/img.bmp`
+  keeps only the base's scheme and host. The configured headers go with the download only when
+  the image is on the base URL's origin (same scheme, host and port).
 
 ### Light markup
 

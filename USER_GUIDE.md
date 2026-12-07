@@ -368,7 +368,6 @@ any profile of **Settings → Reader → Text Settings**.
   **Never**. In manga each panel step counts as a page.
 
 - **UI Theme**: The look of the menus.
-- **UI Font**: The font of the menus and other screens outside the book. **Default** is the built-in font. The list also shows the font families on the SD card that have 8, 10 and 12 pt sizes. Characters the chosen font lacks come from the built-in fonts. A family without a bold cut shows bold text as regular.
   - **Classic**: the original CrossPoint look.
   - **Lyra**: rounded elements and menu icons. Default on button devices.
   - **Lyra Extended**: Lyra with three books on the [Home Screen](#31-home-screen) instead of one.
@@ -377,6 +376,8 @@ any profile of **Settings → Reader → Text Settings**.
     [3.1.1](#311-tabs-and-button-navigation-cover-grid-theme)). Works with buttons or touch. Default on touch devices.
   - **Dashboard**: Home shows the last book's cover with its reading stats, as in CrossInk (see
     [3.1.2](#312-dashboard-theme)). Buttons only.
+
+- **UI Font**: The font of the menus and other screens outside the book. **Default** is the built-in font. The list also shows the font families on the SD card that have 8, 10 and 12 pt sizes. Characters the chosen font lacks come from the built-in fonts. A family without a bold cut shows bold text as regular.
 
 - **Sunlight Fading Fix** (off by default): Fixes text fading in direct sunlight on some X4 screens. Not shown on
   touch devices, the X4 Pro or the X4 Classic.
@@ -1131,7 +1132,7 @@ The menu shows these entries, top to bottom. Some only appear when they apply to
 | **Word Lookup** | Looks up words in Japanese and Chinese books (see [§6](#6-language-learning-features)). |
 | **Translate Page** | Translates the page (see [6.2](#62-page-translation)). |
 | **Ask AI** | Sends the page to your own AI server and shows its answer (see [6.2.1](#621-ask-ai)). |
-| **Ask AI about Selection** | Select text with the buttons, as in **Create Clipping**; **Done** sends it to Ask AI instead of saving a clipping. |
+| **Ask AI about Selection** | Meant for button devices such as the X4. Select text with the buttons, as in **Create Clipping**; **Done** sends it to Ask AI instead of saving a clipping. |
 | **Reader Settings** | Font, spacing and other reading settings for this book. |
 | **Bookmarks** | Lists this book's bookmarks. Shown once you have one. |
 | **Toggle Bookmark** | Adds a bookmark on this page, or removes it if there is one already. |
@@ -1378,10 +1379,13 @@ The server decides what each action does. The protocol and an example server are
 [docs/ai-protocol.md](docs/ai-protocol.md).
 
 **Setup.** Open the device's web page (File Transfer), go to **Settings**, and fill in the **AI**
-card: the server URL, any request headers your server needs (for example an API key), and, if you
-like, your own actions with a prompt each. Header values are hidden after you save them.
+card: the server URL (it must start with `http://` or `https://`), any request headers your
+server needs (for example an API key), and, if you like, your own actions with a prompt each.
+Header values are write-only: the page shows **(unchanged)** and never shows a saved value. They
+are stored obfuscated, not encrypted, in `/.crosspoint/ai.json` on the SD card, which the file
+manager and plugins cannot read. The headers go only to the server's own address.
 
-**Use.** Reader menu → **Ask AI**, or select text and tap **Ask AI** above the selection. On a device with buttons only, reader menu → **Ask AI about Selection**: pick the first word with the buttons and press **Select**, move to the last word and press **Done**.
+**Use.** Reader menu → **Ask AI**, or select text and tap **Ask AI** above the selection. The X4 has no touch screen; on the X4 and other button devices use reader menu → **Ask AI about Selection**: pick the first word with the buttons and press **Select**, move to the last word and press **Done**. Both menu entries are only in EPUB books, and are hidden in manga mode. **Ask AI about Selection** is dimmed on a page without text.
 
 1. A menu opens over the page: your own actions first, then the server's, then **Refresh
    actions**. The menu opens without the network. Only the very first time, before the reader

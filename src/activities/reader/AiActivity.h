@@ -11,7 +11,7 @@
 
 // Ask AI: the action menu in the floating panel over the page, then POST <base>/run with the
 // context the reader saved (ai::metaPath and the group files), and the reply shown as the reply
-// asks: the panel, full screen, a toast, or a 1-bit image. The menu comes from the device's own
+// asks: the panel, full screen, a toast, or a BMP image. The menu comes from the device's own
 // actions plus the server's cached list, so it opens without the network; only the very first use
 // (no cache yet) and "Refresh actions" fetch GET <base>/actions. Wi-Fi, TLS heap gates and the exit
 // restart work as in EpubReaderTranslationActivity.

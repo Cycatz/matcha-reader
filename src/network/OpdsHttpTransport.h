@@ -17,6 +17,9 @@ class OpdsHttpTransport final : public freeink::opds::OpdsTransport {
  public:
   // The catalog URL that scopes the custom headers, and the headers themselves
   // (also added to the OAuth token POST, which the SDK sends without them).
+  // Call it together with OpdsClient::setServer() and the same URL: a stale
+  // origin here withholds the credentials from the new server and lets them
+  // go to links that point at the old one.
   void setServer(const std::string& serverUrl, std::vector<freeink::opds::HttpHeader> headers);
 
   // `auth` for a request to `url`: unchanged on the catalog's origin; for any

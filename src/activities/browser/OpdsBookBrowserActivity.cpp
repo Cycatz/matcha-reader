@@ -91,6 +91,8 @@ void OpdsBookBrowserActivity::onEnter() {
   // Configure the OPDS client for this server, restore any persisted token, and
   // reset the per-session auth latches. Accept-Language localizes the catalog
   // (both request header and language-map title resolution).
+  // Keep these two setServer calls paired, with the same URL: the transport scopes the
+  // credentials and headers the client hands it to that URL's origin.
   opdsTransport.setServer(server.url, server.activeCustomHeaders());
   opdsClient.setServer(server.url, server.username, server.password, server.activeCustomHeaders());
   {

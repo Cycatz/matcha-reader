@@ -158,7 +158,7 @@ The interface font is [Inter](https://rsms.me/inter/) in every theme, as in Cros
 
 - Clippings and highlights work in vertical text too
 - Text Darkness (Normal, Dark, Darker) for anti-aliased text in EPUB and TXT books, from CrossInk
-- CrossInk's button settings: **Settings → Controls** has **Front Buttons**, **Side Buttons** and **Power Button**. They add a long power press, long-press Back, a long press for each side button (any long-press action, or Chapter Skip, Orientation Change or Font Size Change), a front-button layout just for the reader, and CrossInk's actions (Change Font, Focus Reading, Night Mode, Mark as Finished, View Insights, screenshot, Auto Page Turn, File Transfer and its modes). See [Guide §3.6.7](USER_GUIDE.md#367-controls)
+- CrossInk's button settings: **Settings → Controls** has **Front Buttons**, **Side Buttons** and **Power Button**. They add a long power press, long-press Back, a long press for each side button (any long-press action, or Chapter Skip, Orientation Change or Font Size Change), a front-button layout just for the reader, and CrossInk's actions (Change Font, Focus Reading, Night Mode, Mark as Finished, View Insights, screenshot, Auto Page Turn, File Transfer and its modes), plus Change Font Size, which steps through the font's sizes. See [Guide §3.6.7](USER_GUIDE.md#367-controls)
 - USB Transfer: send books, fonts and folders over the USB cable, no Wi-Fi needed
 - Translate the selected text from the touch selection bar
 - Ask your own AI server about the selected text from the touch selection bar

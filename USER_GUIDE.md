@@ -770,6 +770,9 @@ Which rows you see depends on your device. Touch devices hide the rows that only
   **Long-Press Back** and the side buttons' long presses offer these (most of them came from CrossInk):
   - **Sleep** and **Refresh Screen**: as above.
   - **Change Font**: switches to the next installed font.
+  - **Change Font Size**: each press steps to the next larger size the font offers, then back to the smallest. A
+    short message shows the new size, e.g. **16 pt**. Like a size change made while reading, it goes to the book's
+    text profile (see **Text profiles** in Reader settings).
   - **Focus Reading**: switches Focus Reading on or off (CrossInk's "Bionic Reading").
   - **Night Mode**: switches Night Mode on or off (CrossInk's "Dark Mode").
   - **Mark as Finished**: marks the book finished, or not finished if it already is. A short message says which.

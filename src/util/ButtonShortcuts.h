@@ -31,6 +31,7 @@ enum class ButtonShortcut : uint8_t {
   KoSync,
   ReaderMenu,
   ChangeFont,
+  CycleFontSize,
   FocusReading,
   MarkFinished,
   ReadingStats,
@@ -102,6 +103,8 @@ inline ButtonShortcut fromPowerAction(const uint8_t value) {
       return ButtonShortcut::CreateHotspot;
     case S::PWR_SYNC_CATALOGS:
       return ButtonShortcut::SyncCatalogs;
+    case S::PWR_CYCLE_FONT_SIZE:
+      return ButtonShortcut::CycleFontSize;
     default:
       return ButtonShortcut::None;
   }
@@ -161,6 +164,8 @@ inline ButtonShortcut fromLongPressAction(const uint8_t value) {
       return ButtonShortcut::SyncClock;
     case L::LP_MENU_SYNC_CATALOGS:
       return ButtonShortcut::SyncCatalogs;
+    case L::LP_MENU_CYCLE_FONT_SIZE:
+      return ButtonShortcut::CycleFontSize;
     default:
       return ButtonShortcut::None;
   }

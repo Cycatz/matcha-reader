@@ -235,6 +235,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     PWR_JOIN_NETWORK = 25,
     PWR_CREATE_HOTSPOT = 26,
     PWR_SYNC_CATALOGS = 27,
+    PWR_CYCLE_FONT_SIZE = 28,
     SHORT_PWRBTN_COUNT
   };
 
@@ -275,6 +276,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     LP_SIDE_FONT_SIZE = 27,
     // Appended after the side-only holds so stored values keep their meaning; offered everywhere.
     LP_MENU_SYNC_CATALOGS = 28,
+    LP_MENU_CYCLE_FONT_SIZE = 29,
     LONG_PRESS_MENU_FUNCTION_COUNT
   };
   // A side hold that acts in the held button's page direction rather than running a shortcut.

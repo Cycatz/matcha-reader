@@ -1424,6 +1424,10 @@ void EpubReaderActivity::readerLoop() {
     showClippingMessage = false;
     requestUpdate();
   }
+  if (sizeToastPt != 0 && (millis() - sizeToastTime) >= ReaderUtils::BOOKMARK_MESSAGE_DURATION_MS) {
+    sizeToastPt = 0;
+    requestUpdate();
+  }
 
   // While the end-of-book suggestion menu is up it owns Confirm/Back/navigation, so it
   // gets this tick's input first and the long-press shortcuts below stay inert behind it
@@ -4061,6 +4065,11 @@ void EpubReaderActivity::finishPageRender(const uint16_t viewportWidth, const ui
 
   if (showClippingMessage) {
     GUI.drawPopup(renderer, I18N.get(clippingMessage));
+  }
+  if (sizeToastPt != 0) {
+    char label[8];  // "pt" is not translated, as in the size pickers
+    snprintf(label, sizeof(label), "%u pt", static_cast<unsigned>(sizeToastPt));
+    GUI.drawPopup(renderer, label);
   }
 
   pageBufferStale = false;  // the page is back in the framebuffer
@@ -7978,6 +7987,9 @@ bool EpubReaderActivity::runShortcut(const ButtonShortcut shortcut) {
     case ButtonShortcut::ChangeFont:
       cycleFontFamily();
       return true;
+    case ButtonShortcut::CycleFontSize:
+      cycleFontSize();
+      return true;
     case ButtonShortcut::FocusReading:
       changeTextControl(TextControl::FocusReading, -1, 0);
       return true;
@@ -8046,6 +8058,27 @@ void EpubReaderActivity::cycleFontFamily() {
     strncpy(SETTINGS.sdFontFamilyName, next.c_str(), sizeof(SETTINGS.sdFontFamilyName) - 1);
     SETTINGS.sdFontFamilyName[sizeof(SETTINGS.sdFontFamilyName) - 1] = '\0';
   }
+  applyTextSettingLive();
+}
+
+// Change Font Size: the next size the font offers, wrapping from the largest to the smallest.
+// Stored like a size change from the Text panel, so it goes to the book's text profile.
+void EpubReaderActivity::cycleFontSize() {
+  const auto sizes = SdCardFontSystem::selectablePointSizes(&sdFontSystem.registry(), fontScript());
+  if (sizes.empty()) return;
+  const uint8_t cur = snapToNearestPointSize(sizes, SETTINGS.fontPointSize);
+  size_t idx = 0;
+  for (size_t i = 0; i < sizes.size(); ++i) {
+    if (sizes[i] == cur) idx = i;
+  }
+  const uint8_t next = sizes[(idx + 1) % sizes.size()];
+  sizeToastPt = next;
+  sizeToastTime = millis();
+  if (next == SETTINGS.fontPointSize) {
+    requestUpdate();  // a font with one size: just show it
+    return;
+  }
+  SETTINGS.fontPointSize = next;
   applyTextSettingLive();
 }
 

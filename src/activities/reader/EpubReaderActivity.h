@@ -144,6 +144,9 @@ class EpubReaderActivity final : public ReaderActivity {
   bool showClippingMessage = false;
   StrId clippingMessage = StrId::STR_CLIPPING_SAVED;
   unsigned long clippingMessageTime = 0UL;
+  // Change Font Size's toast ("16 pt"); 0 when none is shown.
+  uint8_t sizeToastPt = 0;
+  unsigned long sizeToastTime = 0UL;
   bool currentPageBookmarked = false;
   // Idle-time glyph prewarm: after a page settles, scan the LIKELY next page
   // (scan mode draws nothing) and load its missing glyphs from SD during idle,
@@ -754,6 +757,7 @@ class EpubReaderActivity final : public ReaderActivity {
   void updateBookmarkFlag();
   bool runShortcut(ButtonShortcut shortcut) override;
   void cycleFontFamily();
+  void cycleFontSize();
   void showToast(StrId message);
 
   // Footnote navigation

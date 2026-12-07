@@ -117,6 +117,8 @@ Read panel by panel, each scaled to the screen, and look up words in the speech 
 
 A cover grid of every book on the card, with a **Shelves** tab for folders and a tab bar for Home, Library, File Transfer, Insights and Settings. Long-press a cover for insights, Mark as Read and Delete. With the CrossPoint sync server, badges show your furthest position on any device. CrossPoint's list view is still there. See [Guide §3.1](USER_GUIDE.md#31-home-screen) and [§3.4](USER_GUIDE.md#34-library-screen).
 
+Each OPDS catalog can save to its own folder. Such a catalog gets a **Sync** row that downloads only the books the folder does not have yet. See [Guide §3.6.9](USER_GUIDE.md#369-opds-servers-multiple-libraries).
+
 <p align="center">
   <img src="docs/images/screenshots/tab-home.png" width="150" alt="Home tab: the cover grid">
   <img src="docs/images/screenshots/library.png" width="150" alt="Library tab, with Books, Shelves, OPDS and Files">

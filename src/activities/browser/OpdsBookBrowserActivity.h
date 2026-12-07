@@ -124,7 +124,21 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
   // Decodes the /unlock response ({content_key: b64, expires: epoch}).
   static bool parseUnlockResponse(const std::string& response, LcpWrappedKey* wrapped, int64_t* expiresAt);
   std::string downloadDestination(const OpdsEntry& book) const;
-  bool verifyAndRegisterEpub(const std::string& filename);
+  // False (file removed) when the download is not a ZIP container.
+  static bool verifyAndRegisterEpub(const std::string& filename);
+
+  // Sync: download every book of the catalog root feed (and its next pages)
+  // that is not yet in the catalog's download folder. Never deletes.
+  void startSync();
+  // Walks the feed pages and queues the missing books on SD; false after fail().
+  bool queueMissingBooks(int& queued, int& skipped, int& failed);
+  void downloadQueuedBooks(int queued, int& downloaded, int& skipped, int& failed);
+  bool syncCancelRequested();
+  // Summary shown in State::DONE until Back or Confirm.
+  std::string syncSummary;
+  bool syncCancelled = false;
+  // A feed page held more books than fit in memory, so some were not checked.
+  bool syncTruncated = false;
   // Fulfilled LCP book awaiting its passphrase (path + parsed license).
   freeink::content::LcpLicense pendingLcpLicense;
   // Raw license JSON, kept verbatim for the /unlock request body.

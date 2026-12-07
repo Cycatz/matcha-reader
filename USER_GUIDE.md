@@ -701,7 +701,7 @@ Which rows you see depends on your device. Touch devices hide the rows that only
   - **Chapter Skip**: as for the front buttons below, in the button's page direction. The button that goes back a
     page goes back a chapter.
   - **Orientation Change**: the upper button turns the screen one way, the lower button the other way.
-  - **Font Size Change**: the upper button makes the text larger, the lower button smaller.
+  - **Font Size Up/Down**: the upper button makes the text larger, the lower button smaller.
   - These three work while the button turns pages (**Default** above).
   - Every choice of **Long-Press Back**, e.g. **Sleep**, **Bookmark**, **Night Mode**, **Dictionary** or **Browse
     Files**, and **Reader Menu**. These work whatever the short press does.
@@ -716,7 +716,7 @@ Which rows you see depends on your device. Touch devices hide the rows that only
   - **Off** (default): nothing extra.
   - **Chapter Skip**: jumps to the next chapter, or back to the start of the chapter, then to the previous one.
   - **Orientation Change**: turns the screen to the next orientation.
-  - **Font Size Change**: the next-page button makes the text larger, the previous-page button smaller.
+  - **Font Size Up/Down**: the next-page button makes the text larger, the previous-page button smaller.
 
 - **Long-Press Menu** (button devices): What holding **Confirm** does while reading. A short press always opens the
   reader menu.

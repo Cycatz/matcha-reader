@@ -369,6 +369,9 @@ void CrossPointWebServerActivity::startWebServer() {
                      mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture();
     return leaveRequested;
   });
+  // Modem sleep naps the radio between beacons and caps an upload at a few hundred KB/s. File Transfer
+  // is a short, plugged-in or attended task: keep the radio awake while it runs. Wi-Fi goes off on exit.
+  WiFi.setSleep(false);
   webServer->begin();
 
   if (webServer->isRunning()) {

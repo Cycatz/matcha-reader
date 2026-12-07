@@ -1109,6 +1109,36 @@ static bool runSyncShortcut(const uint8_t action) {
   }
 }
 
+// A button shortcut that works on any screen; false for the ones only an open book can run.
+static bool runGlobalShortcut(const ButtonShortcut shortcut) {
+  switch (shortcut) {
+    case ButtonShortcut::Sleep:
+      enterDeepSleep();
+      return true;
+    case ButtonShortcut::Refresh:
+      forceScreenRefresh();
+      return true;
+    case ButtonShortcut::Screenshot: {
+      RenderLock lock;
+      ScreenshotUtil::takeScreenshot(renderer);
+      return true;
+    }
+    case ButtonShortcut::FileTransfer:
+    case ButtonShortcut::CalibreWireless:
+    case ButtonShortcut::JoinNetwork:
+    case ButtonShortcut::CreateHotspot:
+      // Already serving: a second press must not tear the running transfer down.
+      if (!activityManager.preventAutoSleep()) activityManager.goToFileTransfer(shortcut);
+      return true;
+    case ButtonShortcut::SyncStatsClock:
+      return runSyncShortcut(CrossPointSettings::SIDE_BTN_SYNC_STATS_CLOCK);
+    case ButtonShortcut::SyncClock:
+      return runSyncShortcut(CrossPointSettings::SIDE_BTN_SYNC_CLOCK);
+    default:
+      return false;
+  }
+}
+
 // Power + Up. Sleep, Refresh and the syncs run here on any screen; the reader actions are handed
 // to the open book, which reads them as a side-button press once the combination is released.
 static void runPowerUpAction() {
@@ -1373,16 +1403,46 @@ void loop() {
                                         SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP &&
                                         gpio.getPowerButtonHeldTime() <= X4PRO_POWER_CLICK_MAX_HOLD_MS;
 
-  if (!x4ProAwaitingClickWindow && powerReleasedSinceWake && millis() >= allowSleepAt &&
+  // Long Power Button Press = Sleep keeps the hold-to-sleep below; any other choice runs once the
+  // hold passes the long-press time, and its release is then not a click.
+  const bool holdSleeps = SETTINGS.longPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP;
+  const bool comboHeld = gpio.isPressed(HalGPIO::BTN_DOWN) || (powerUpOn && gpio.isPressed(HalGPIO::BTN_UP));
+  static bool longPowerFired = false;
+  if (!gpio.isPressed(HalGPIO::BTN_POWER)) longPowerFired = false;
+  if (holdSleeps && !x4ProAwaitingClickWindow && powerReleasedSinceWake && millis() >= allowSleepAt &&
       gpio.isPressed(HalGPIO::BTN_POWER) && gpio.getPowerButtonHeldTime() > SETTINGS.getPowerButtonDuration()) {
     // If a power-button combination is potentially being pressed, don't sleep
-    if (gpio.isPressed(HalGPIO::BTN_DOWN) || (powerUpOn && gpio.isPressed(HalGPIO::BTN_UP))) {
+    if (comboHeld) {
       return;
     }
     LOG_DBG("MAIN", "Power button held %lums, sleeping", gpio.getPowerButtonHeldTime());
     enterDeepSleep();
     // This should never be hit as `enterDeepSleep` calls esp_deep_sleep_start
     return;
+  }
+  if (!holdSleeps && !longPowerFired && !comboHeld && powerReleasedSinceWake && millis() >= allowSleepAt &&
+      gpio.isPressed(HalGPIO::BTN_POWER) &&
+      gpio.getPowerButtonHeldTime() >= CrossPointSettings::POWER_BUTTON_LONG_PRESS_MS) {
+    longPowerFired = true;
+    mappedInputManager.swallowNextPowerRelease();
+    mappedInputManager.setFiredShortcut(button_shortcut::fromPowerAction(SETTINGS.longPwrBtn));
+  }
+  // Short click = Sleep while the hold does something else: sleep on the release instead.
+  if (!holdSleeps && !x4ProDoubleClickPwrLight && SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP &&
+      powerReleasedSinceWake && millis() >= allowSleepAt &&
+      mappedInputManager.wasReleased(MappedInputManager::Button::Power) && !gpio.wasReleased(HalGPIO::BTN_DOWN)) {
+    enterDeepSleep();
+    return;
+  }
+
+  // Power-button shortcuts that work on any screen, and ones a book asked for last tick. The rest
+  // stay set for the open book's loop below.
+  const ButtonShortcut requestedShortcut = mappedInputManager.takeRequestedGlobalShortcut();
+  if (requestedShortcut != ButtonShortcut::None) runGlobalShortcut(requestedShortcut);
+  const ButtonShortcut firedShortcut = mappedInputManager.firedShortcut();
+  if (button_shortcut::isGlobal(firedShortcut)) {
+    mappedInputManager.clearFiredShortcut();
+    runGlobalShortcut(firedShortcut);
   }
 
   // Custom X3/X4 side-button Sleep action on the fixed physical pair.
@@ -1442,8 +1502,9 @@ void loop() {
   const unsigned long activityStartTime = millis();
   activityManager.loop();
   const unsigned long activityDuration = millis() - activityStartTime;
-  // A Power + Up reader action lives for exactly one activity tick.
+  // A Power + Up reader action and a power shortcut live for exactly one activity tick.
   mappedInputManager.clearComboAction();
+  mappedInputManager.clearFiredShortcut();
 
   const unsigned long loopDuration = millis() - loopStartTime;
   if (loopDuration > maxLoopDuration) {

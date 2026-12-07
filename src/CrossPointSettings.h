@@ -134,7 +134,12 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 
   // Pre-1.5 single "Side Button Layout" setting, kept only so fromJson() can migrate a stored
   // value into the per-button actions. Not offered anywhere in the UI.
-  enum LEGACY_SIDE_BUTTON_LAYOUT { LEGACY_PREV_NEXT = 0, LEGACY_NEXT_PREV = 1, LEGACY_SIDE_DISABLED = 2 };
+  enum LEGACY_SIDE_BUTTON_LAYOUT {
+    LEGACY_PREV_NEXT = 0,
+    LEGACY_NEXT_PREV = 1,
+    LEGACY_SIDE_DISABLED = 2,
+    LEGACY_NEXT_NEXT = 3  // CrossInk only
+  };
 
   // Font family options (built-in fonts only; SD card fonts use sdFontFamilyName)
   enum FONT_FAMILY { NOTOSERIF = 0, FONT_FAMILY_COUNT };
@@ -214,11 +219,26 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     PWR_READER_MENU = 11,
     PWR_SYNC_STATS_CLOCK = 12,
     PWR_SYNC_CLOCK = 13,
+    // CrossInk's shortcuts, appended after the fork's own entries for the same reason. CrossInk
+    // stores them at other indices, so its numbers do not carry over.
+    PWR_CHANGE_FONT = 14,
+    PWR_FOCUS_READING = 15,
+    PWR_MARK_FINISHED = 16,
+    PWR_READING_STATS = 17,
+    PWR_SCREENSHOT = 18,
+    PWR_AUTO_PAGE_TURN = 19,
+    PWR_FILE_TRANSFER = 20,
+    PWR_TILT_PAGE_TURN = 21,
+    PWR_NIGHT_MODE = 22,
+    PWR_FILE_BROWSER = 23,
+    PWR_CALIBRE_WIRELESS = 24,
+    PWR_JOIN_NETWORK = 25,
+    PWR_CREATE_HOTSPOT = 26,
     SHORT_PWRBTN_COUNT
   };
 
-  // Long-press Confirm action while reading an EPUB. Persisted values are stable;
-  // SettingsList maps them to the device-specific option list shown to the user.
+  // Long-press Confirm and long-press Back actions in the reader. Persisted values are stable
+  // (append only); SettingsList maps them to the device-specific option list shown to the user.
   enum LONG_PRESS_MENU_FUNCTION {
     LP_MENU_KOSYNC = 0,
     LP_MENU_DISABLED = 1,
@@ -227,6 +247,26 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     LP_MENU_READER_MENU = 4,
     LP_MENU_CREATE_CLIPPING = 5,
     LP_MENU_FOOTNOTES = 6,
+    // CrossInk's long-press actions. CrossInk stores them at other indices.
+    LP_MENU_SLEEP = 7,
+    LP_MENU_CHANGE_FONT = 8,
+    LP_MENU_FOCUS_READING = 9,
+    LP_MENU_REFRESH = 10,
+    LP_MENU_MARK_FINISHED = 11,
+    LP_MENU_READING_STATS = 12,
+    LP_MENU_SCREENSHOT = 13,
+    LP_MENU_AUTO_PAGE_TURN = 14,
+    LP_MENU_FILE_TRANSFER = 15,
+    LP_MENU_TILT_PAGE_TURN = 16,
+    LP_MENU_NIGHT_MODE = 17,
+    LP_MENU_FILE_BROWSER = 18,
+    LP_MENU_CALIBRE_WIRELESS = 19,
+    LP_MENU_JOIN_NETWORK = 20,
+    LP_MENU_CREATE_HOTSPOT = 21,
+    // Matcha's own: Home (what long Back did with Short Back to File Browser on) and the syncs.
+    LP_MENU_HOME = 22,
+    LP_MENU_SYNC_STATS_CLOCK = 23,
+    LP_MENU_SYNC_CLOCK = 24,
     LONG_PRESS_MENU_FUNCTION_COUNT
   };
 
@@ -238,7 +278,27 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     OFF = 0,
     CHAPTER_SKIP = 1,
     ORIENTATION_CHANGE = 2,
+    FONT_SIZE_CHANGE = 3,
     LONG_PRESS_BUTTON_BEHAVIOR_COUNT
+  };
+
+  // Side button long press in the reader. Same values as CrossInk's sideButtonLongPress.
+  enum SIDE_LONG_PRESS {
+    SIDE_LONG_CHAPTER_SKIP = 0,
+    SIDE_LONG_FONT_SIZE = 1,
+    SIDE_LONG_OFF = 2,
+    SIDE_LONG_ORIENTATION_CHANGE = 3,
+    SIDE_LONG_PRESS_COUNT
+  };
+
+  // How the front buttons follow a rotated reader. Same values as CrossInk's
+  // frontButtonOrientationAware: NAV turns the page pair with the screen, ALL also mirrors
+  // Back and Confirm when the screen is upside down.
+  enum FRONT_BUTTON_ORIENTATION_AWARE {
+    FRONT_ORIENTATION_AWARE_OFF = 0,
+    FRONT_ORIENTATION_AWARE_NAV_BUTTONS = 1,
+    FRONT_ORIENTATION_AWARE_ALL_BUTTONS = 2,
+    FRONT_ORIENTATION_AWARE_COUNT
   };
 
   // UI Theme
@@ -387,6 +447,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t textDarkness = 0;
   // Short power button click behaviour
   uint8_t shortPwrBtn = IGNORE;
+  // Power button held (SHORT_PWRBTN values). Sleep keeps the old hold-to-sleep.
+  uint8_t longPwrBtn = SLEEP;
   // X4 Pro: double-click power toggles the frontlight. Disabling frees the
   // power button for shortPwrBtn actions without the double-click wait.
   uint8_t doubleClickPwrLight = 1;
@@ -434,16 +496,26 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     return board == BoardConfig::Board::XteinkX4 || board == BoardConfig::Board::XteinkX3 ||
            board == BoardConfig::Board::XteinkX3Uc8279 || board == BoardConfig::Board::XteinkX4Classic;
   }
-  // Default ON: with it off, rotating the screen leaves every directional button pointing the way it
-  // did in portrait, which reads as broken rather than as a preference. Saved settings keep whatever
-  // they already store, so only new installs (and users who never touched it) see the change.
-  uint8_t frontButtonFollowOrientation = 1;
+  // Default on: with it off, rotating the screen leaves every directional button pointing the way it
+  // did in portrait, which reads as broken rather than as a preference. Both replace the older
+  // frontButtonFollowOrientation toggle, which fromJson() migrates into them.
+  uint8_t frontButtonOrientationAware = FRONT_ORIENTATION_AWARE_NAV_BUTTONS;
+  uint8_t sideButtonOrientationAware = 1;
+  // Side button hold in the reader. Off by default so page turns fire on press, as they did when
+  // the front-button setting covered both pairs.
+  uint8_t sideButtonLongPress = SIDE_LONG_OFF;
   // Front button remap (logical -> hardware)
   // Used by MappedInputManager to translate logical buttons into physical front buttons.
   uint8_t frontButtonBack = FRONT_HW_BACK;
   uint8_t frontButtonConfirm = FRONT_HW_CONFIRM;
   uint8_t frontButtonLeft = FRONT_HW_LEFT;
   uint8_t frontButtonRight = FRONT_HW_RIGHT;
+  // Reader-only remap. While readerFrontButtonsEnabled is 0 the reader uses the mapping above.
+  uint8_t readerFrontButtonsEnabled = 0;
+  uint8_t readerFrontButtonBack = FRONT_HW_BACK;
+  uint8_t readerFrontButtonConfirm = FRONT_HW_CONFIRM;
+  uint8_t readerFrontButtonLeft = FRONT_HW_LEFT;
+  uint8_t readerFrontButtonRight = FRONT_HW_RIGHT;
   // Reader font settings
   uint8_t fontFamily = NOTOSERIF;
   // Point size of the reader font. Only sizes the active family actually ships
@@ -518,6 +590,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Long-press Confirm function in EPUB reader (cycles through LONG_PRESS_MENU_FUNCTION values).
   // Defaults to Disabled so shortcut-based bookmark toggling remains opt-in.
   uint8_t longPressMenuFunction = LP_MENU_DISABLED;
+  // Long-press Back in the reader (LONG_PRESS_MENU_FUNCTION values).
+  uint8_t longPressBackAction = LP_MENU_FILE_BROWSER;
   // UI Theme. Touch boards start on the cover grid: it is a tap-driven home (covers, a bottom
   // tab bar) and there is nothing to drive it with on a board that has only buttons, where Lyra
   // stays the default. Only the default -- a saved choice is never overridden.
@@ -628,6 +702,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   SdFontIdResolver sdFontIdResolver = nullptr;
   void* sdFontResolverCtx = nullptr;
 
+  // A power press held this long runs longPwrBtn (when that is not Sleep).
+  static constexpr uint16_t POWER_BUTTON_LONG_PRESS_MS = 400;
   uint16_t getPowerButtonDuration() const {
     return (shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP) ? 10 : 400;
   }
@@ -693,6 +769,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   bool fromJson(JsonVariantConst doc);
 
   static void validateFrontButtonMapping(CrossPointSettings& settings);
+  static void validateReaderFrontButtonMapping(CrossPointSettings& settings);
   static uint8_t sleepTimeoutEnumToMinutes(uint8_t legacyValue);
 
   float getReaderLineCompression() const;

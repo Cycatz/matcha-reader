@@ -479,7 +479,10 @@ EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputMana
   // release-triggered when a long-press behavior is configured, same rule as
   // ReaderUtils::detectPageTurn). This matters on entry: with press-triggered turns, the press
   // that turned the final page already fired in the reader, and its release must not double-fire.
-  const bool usePress = SETTINGS.longPressButtonBehavior == CrossPointSettings::OFF;
+  // With the two pairs set differently, press wins: a press never sees the release of the turn
+  // that brought the reader here.
+  const bool usePress = SETTINGS.longPressButtonBehavior == CrossPointSettings::OFF ||
+                        SETTINGS.sideButtonLongPress == CrossPointSettings::SIDE_LONG_OFF;
   // Cover page keys turn pages like a page-turn gesture rather than moving the selection: the
   // previous-page key goes back into the book; the next-page key does nothing, as there is no
   // next page. The side keys, which arrive as the same Up/Down bits, still move the selection.

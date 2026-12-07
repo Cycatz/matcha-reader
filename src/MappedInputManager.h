@@ -2,6 +2,7 @@
 
 #include <HalGPIO.h>
 
+#include "util/ButtonShortcuts.h"
 #include "util/HomeButtonInput.h"
 #include "util/RemoteButtonInput.h"
 #include "util/SideButtonActions.h"
@@ -132,7 +133,23 @@ class MappedInputManager {
   // Reader context. While set, a side button carrying a custom action stops answering to the
   // shared logical names (Up/Down and everything that resolves to them). Set from the main loop,
   // so leaving the reader restores ordinary list navigation on both side buttons.
+  // True while a book is open (its menus included): the side actions and the reader-only front
+  // remap apply only then.
   void setSideActionsActive(const bool active) const { sideActionsActive = active; }
+  // A power-button shortcut fired this tick: a short click on a CrossInk action, or a hold
+  // (longPwrBtn). main.cpp runs the global ones; the open book runs the rest. Cleared each tick.
+  ButtonShortcut firedShortcut() const { return shortcut; }
+  void setFiredShortcut(const ButtonShortcut s) const { shortcut = s; }
+  void clearFiredShortcut() const { shortcut = ButtonShortcut::None; }
+  // A global shortcut asked for by a reader (long Back or Confirm); main.cpp runs it next tick.
+  void requestGlobalShortcut(const ButtonShortcut s) const { requestedGlobal = s; }
+  ButtonShortcut takeRequestedGlobalShortcut() const {
+    const ButtonShortcut s = requestedGlobal;
+    requestedGlobal = ButtonShortcut::None;
+    return s;
+  }
+  // The power button's next release belongs to a hold that already acted; it is not a click.
+  void swallowNextPowerRelease() const { powerHoldConsumed = true; }
   // Power + Up carrying a reader action: sideActionFired(action) answers true until the main loop
   // clears it after the next activity tick, which runs only once the combination is released.
   void setComboAction(const uint8_t action) const { comboAction = action; }
@@ -209,6 +226,15 @@ class MappedInputManager {
   mutable bool sideActionsActive = false;
   mutable uint8_t comboAction = static_cast<uint8_t>(SideButtonAction::None);
   bool sideRoleSuppressed(uint8_t physical) const;
+  bool frontFollowsOrientation() const;
+  bool sideFollowsOrientation() const;
+  bool frontMirrored() const;
+  bool sideDirectionSwapped() const;
+  uint8_t frontHardware(uint8_t role) const;
+  mutable ButtonShortcut shortcut = ButtonShortcut::None;
+  mutable ButtonShortcut requestedGlobal = ButtonShortcut::None;
+  mutable bool powerHoldConsumed = false;
+  mutable bool powerReleaseSwallowed = false;
   mutable RemoteButtonInput remoteInput;
   mutable HomeButtonInput homeButtonInput;
   mutable HomeButtonAction homeAction = HomeButtonAction::Ignore;

@@ -60,10 +60,7 @@ bool showOnDevice(const SettingInfo& setting) {
   }
   // Merged into the Text Settings screen.
   if (setting.category == StrId::STR_CAT_READER && setting.inTextSettings) return false;
-  if (setting.valuePtr == &CrossPointSettings::pwrBtnFootnoteBack &&
-      SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::FOOTNOTES) {
-    return false;
-  }
+  if (setting.valuePtr == &CrossPointSettings::pwrBtnFootnoteBack && !footnoteShortcutBound()) return false;
   // The per-direction gestures only apply while Touch Reader Controls is on.
   if ((setting.valuePtr == &CrossPointSettings::pageTurnGesture ||
        setting.valuePtr == &CrossPointSettings::previousPageGesture) &&
@@ -84,7 +81,7 @@ bool showOnDevice(const SettingInfo& setting) {
 
 // End = not a row here: other categories (KOReader Sync, Status Bar, ...)
 // only group the web UI; their rows live on their own sub-screens.
-// Shortcuts belongs to Controls but opens as a sub-screen from a row in it
+// The three button screens belong to Controls but open as sub-screens from rows in it
 // (isSubScreenCategory); a new sub-screen category goes in both functions.
 SettingsSection sectionFor(const SettingInfo& setting) {
   if (setting.category == StrId::STR_CAT_DISPLAY) return SettingsSection::Display;
@@ -94,11 +91,11 @@ SettingsSection sectionFor(const SettingInfo& setting) {
   if (setting.category == StrId::STR_CAT_LIBRARY) return SettingsSection::Library;
   if (setting.category == StrId::STR_CAT_SLEEP) return SettingsSection::Sleep;
   if (setting.category == StrId::STR_STATS) return SettingsSection::Insights;
-  if (setting.category == StrId::STR_CAT_SHORTCUTS) return SettingsSection::Controls;
+  if (isButtonCategory(setting.category)) return SettingsSection::Controls;
   return SettingsSection::End;
 }
 
-bool isSubScreenCategory(const StrId category) { return category == StrId::STR_CAT_SHORTCUTS; }
+bool isSubScreenCategory(const StrId category) { return isButtonCategory(category); }
 
 // Position of a row on the Dictionary Settings sub-screen, or -1 for a row it does not show.
 // These Reader rows move there from the Reader page but keep their Reader category, so Reader
@@ -184,13 +181,17 @@ void SettingsActivity::rebuildSettings() {
   // Sub-screens and per-board configurators lead their section, above its own rows.
   addAction(SettingsSection::Reader, StrId::STR_TEXT_SETTINGS, SettingAction::TextSettings);
   addAction(SettingsSection::Reader, StrId::STR_DICTIONARY_SETTINGS, SettingAction::DictionarySettings);
-  addAction(SettingsSection::Controls, StrId::STR_CAT_SHORTCUTS, SettingAction::ShortcutsSettings);
-  if (!BoardConfig::hasTouch()) {
-    addAction(SettingsSection::Controls, StrId::STR_REMAP_FRONT_BUTTONS, SettingAction::RemapFrontButtons);
+  if (BoardConfig::hasHomeKey()) {
+    addAction(SettingsSection::Controls, StrId::STR_HOME_BUTTON, SettingAction::HomeButton);
   }
-  // The Home key's gestures lead the Shortcuts sub-screen.
-  if (subCategory == StrId::STR_CAT_SHORTCUTS && BoardConfig::hasHomeKey()) {
-    settings.push_back(SettingInfo::Action(StrId::STR_HOME_BUTTON, SettingAction::HomeButton));
+  addAction(SettingsSection::Controls, StrId::STR_FRONT_BUTTONS, SettingAction::FrontButtonsSettings);
+  addAction(SettingsSection::Controls, StrId::STR_SIDE_BUTTONS, SettingAction::SideButtonsSettings);
+  addAction(SettingsSection::Controls, StrId::STR_POWER_BUTTON, SettingAction::PowerButtonSettings);
+  // The two remap screens lead the Front Buttons sub-screen.
+  if (subCategory == StrId::STR_FRONT_BUTTONS && !BoardConfig::hasTouch()) {
+    settings.push_back(SettingInfo::Action(StrId::STR_REMAP_FRONT_BUTTONS, SettingAction::RemapFrontButtons));
+    settings.push_back(
+        SettingInfo::Action(StrId::STR_REMAP_FRONT_BUTTONS_READER, SettingAction::RemapReaderFrontButtons));
   }
 
   for (auto& setting : all) {
@@ -385,10 +386,13 @@ void SettingsActivity::toggleSelectedSetting() {
     auto resultHandler = [this](const ActivityResult&) { SETTINGS.saveToFile(); };
 
     switch (setting.action) {
-      case SettingAction::ShortcutsSettings:
+      case SettingAction::FrontButtonsSettings:
+      case SettingAction::SideButtonsSettings:
+      case SettingAction::PowerButtonSettings:
       case SettingAction::DictionarySettings: {
-        const StrId page = setting.action == SettingAction::ShortcutsSettings ? StrId::STR_CAT_SHORTCUTS
-                                                                              : StrId::STR_DICTIONARY_SETTINGS;
+        const StrId page = setting.action == SettingAction::DictionarySettings
+                               ? StrId::STR_DICTIONARY_SETTINGS
+                               : buttonSubScreenCategory(setting.action);
         auto activity = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInput, section, page);
         if (!activity) {
           LOG_ERR("SET", "OOM: settings sub-screen");
@@ -408,7 +412,10 @@ void SettingsActivity::toggleSelectedSetting() {
         return;
       }
       case SettingAction::RemapFrontButtons:
-        startActivityForResult(std::make_unique<ButtonRemapActivity>(renderer, mappedInput), resultHandler);
+      case SettingAction::RemapReaderFrontButtons:
+        startActivityForResult(std::make_unique<ButtonRemapActivity>(
+                                   renderer, mappedInput, setting.action == SettingAction::RemapReaderFrontButtons),
+                               resultHandler);
         break;
       case SettingAction::CustomiseStatusBar:
         startActivityForResult(std::make_unique<StatusBarSettingsActivity>(renderer, mappedInput), resultHandler);

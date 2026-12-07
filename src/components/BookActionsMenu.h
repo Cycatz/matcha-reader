@@ -18,6 +18,10 @@ class MappedInputManager;
 // says which of the two it was, since a deleted book must not be left in the caller's arrays.
 namespace BookActionsMenu {
 
+// Marks the book finished or not finished everywhere the long-press menu's Mark as Read / Unread
+// does (Insights, the book's stats), without touching its reading progress.
+void setFinished(const std::string& path, bool finished);
+
 // progressPercent: the badge value, < 0 when unknown (no record yet, i.e. unread).
 void show(OptionPopup& popup, Activity& host, GfxRenderer& renderer, MappedInputManager& input, const std::string& path,
           const std::string& title, int progressPercent, const std::function<void(bool deleted)>& onChanged);

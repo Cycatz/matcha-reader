@@ -103,6 +103,23 @@ void CrossPointSettings::validateFrontButtonMapping(CrossPointSettings& settings
   }
 }
 
+void CrossPointSettings::validateReaderFrontButtonMapping(CrossPointSettings& settings) {
+  const uint8_t mapping[] = {settings.readerFrontButtonBack, settings.readerFrontButtonConfirm,
+                             settings.readerFrontButtonLeft, settings.readerFrontButtonRight};
+  for (size_t i = 0; i < 4; i++) {
+    for (size_t j = i + 1; j < 4; j++) {
+      if (mapping[i] == mapping[j]) {
+        settings.readerFrontButtonsEnabled = 0;
+        settings.readerFrontButtonBack = FRONT_HW_BACK;
+        settings.readerFrontButtonConfirm = FRONT_HW_CONFIRM;
+        settings.readerFrontButtonLeft = FRONT_HW_LEFT;
+        settings.readerFrontButtonRight = FRONT_HW_RIGHT;
+        return;
+      }
+    }
+  }
+}
+
 uint8_t CrossPointSettings::sleepTimeoutEnumToMinutes(const uint8_t legacyValue) {
   switch (legacyValue) {
     case SLEEP_1_MIN:
@@ -149,6 +166,11 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["frontButtonConfirm"] = frontButtonConfirm;
   doc["frontButtonLeft"] = frontButtonLeft;
   doc["frontButtonRight"] = frontButtonRight;
+  doc["readerFrontButtonsEnabled"] = readerFrontButtonsEnabled;
+  doc["readerFrontButtonBack"] = readerFrontButtonBack;
+  doc["readerFrontButtonConfirm"] = readerFrontButtonConfirm;
+  doc["readerFrontButtonLeft"] = readerFrontButtonLeft;
+  doc["readerFrontButtonRight"] = readerFrontButtonRight;
   // Font family and size — both use dynamic getter/setters in SettingsList (the
   // option lists depend on the SD font registry), so the generic loop skips them.
   doc["fontFamily"] = fontFamily;
@@ -361,6 +383,11 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
         lowerSideButtonAction = SIDE_BTN_NONE;
         needsResave = true;
         break;
+      case LEGACY_NEXT_NEXT:
+        upperSideButtonAction = SIDE_BTN_NEXT_PAGE;
+        lowerSideButtonAction = SIDE_BTN_NEXT_PAGE;
+        needsResave = true;
+        break;
       default:
         break;
     }
@@ -379,6 +406,48 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   frontButtonRight =
       clamp(doc["frontButtonRight"] | (uint8_t)FRONT_HW_RIGHT, FRONT_BUTTON_HARDWARE_COUNT, FRONT_HW_RIGHT);
   validateFrontButtonMapping(s);
+  readerFrontButtonsEnabled = clamp(doc["readerFrontButtonsEnabled"] | (uint8_t)0, (uint8_t)2, (uint8_t)0);
+  readerFrontButtonBack =
+      clamp(doc["readerFrontButtonBack"] | (uint8_t)FRONT_HW_BACK, FRONT_BUTTON_HARDWARE_COUNT, FRONT_HW_BACK);
+  readerFrontButtonConfirm =
+      clamp(doc["readerFrontButtonConfirm"] | (uint8_t)FRONT_HW_CONFIRM, FRONT_BUTTON_HARDWARE_COUNT, FRONT_HW_CONFIRM);
+  readerFrontButtonLeft =
+      clamp(doc["readerFrontButtonLeft"] | (uint8_t)FRONT_HW_LEFT, FRONT_BUTTON_HARDWARE_COUNT, FRONT_HW_LEFT);
+  readerFrontButtonRight =
+      clamp(doc["readerFrontButtonRight"] | (uint8_t)FRONT_HW_RIGHT, FRONT_BUTTON_HARDWARE_COUNT, FRONT_HW_RIGHT);
+  validateReaderFrontButtonMapping(s);
+
+  // The single "Orient Front Buttons" toggle covered both pairs; it becomes the two
+  // orientation settings, on meaning the page pair and the side buttons both follow.
+  if (doc["frontButtonOrientationAware"].isNull() && doc["sideButtonOrientationAware"].isNull() &&
+      !doc["frontButtonFollowOrientation"].isNull()) {
+    const bool follow = (doc["frontButtonFollowOrientation"] | (uint8_t)1) != 0;
+    frontButtonOrientationAware = follow ? FRONT_ORIENTATION_AWARE_NAV_BUTTONS : FRONT_ORIENTATION_AWARE_OFF;
+    sideButtonOrientationAware = follow ? 1 : 0;
+    needsResave = true;
+  }
+  // The page-button hold used to cover the side buttons too.
+  if (doc["sideButtonLongPress"].isNull()) {
+    switch (longPressButtonBehavior) {
+      case CHAPTER_SKIP:
+        sideButtonLongPress = SIDE_LONG_CHAPTER_SKIP;
+        break;
+      case ORIENTATION_CHANGE:
+        sideButtonLongPress = SIDE_LONG_ORIENTATION_CHANGE;
+        break;
+      case FONT_SIZE_CHANGE:
+        sideButtonLongPress = SIDE_LONG_FONT_SIZE;
+        break;
+      default:
+        sideButtonLongPress = SIDE_LONG_OFF;
+        break;
+    }
+  }
+  // Long Back opened Home while Short Back to File Browser was on.
+  if (doc["longPressBackAction"].isNull() && backShortToFileBrowser) {
+    longPressBackAction = LP_MENU_HOME;
+    needsResave = true;
+  }
 
   // Reader font size — an actual point size since 1.5. Files written by 1.4 and
   // earlier hold the old SMALL/MEDIUM/LARGE/EXTRA_LARGE slot in 0..3; no font is

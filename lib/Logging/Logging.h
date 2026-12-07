@@ -41,6 +41,11 @@ static HardwareSerial& logSerial = Serial;
 
 void logPrintf(const char* level, const char* origin, const char* format, ...);
 
+// While muted, log lines skip the serial port (the RTC ring buffer still keeps them), so another
+// protocol can own the port: USB Transfer, and main.cpp's serial commands stand down too.
+void setLogSerialMuted(bool muted);
+bool logSerialMuted();
+
 #ifdef ENABLE_SERIAL_LOG
 #if LOG_LEVEL >= 0
 #define LOG_ERR(origin, format, ...) logPrintf("ERR", origin, format "\n", ##__VA_ARGS__)

@@ -154,6 +154,7 @@ The interface font is [Inter](https://rsms.me/inter/) in every theme, as in Cros
 
 - Clippings and highlights work in vertical text too
 - Text Darkness (Normal, Dark, Darker) for anti-aliased text, from CrossInk
+- USB Transfer: send books, fonts and folders over the USB cable, no Wi-Fi needed
 - Translate the selected text from the touch selection bar
 - Ask your own AI server about the selected text from the touch selection bar
 - Optimize EPUB on upload: splits single-file novels into chapters and fits images to the screen
@@ -161,7 +162,7 @@ The interface font is [Inter](https://rsms.me/inter/) in every theme, as in Cros
 
 ## Setup
 
-Files go onto the SD card with a card reader or over Wi-Fi from the device's **File Transfer** screen.
+Files go onto the SD card with a card reader, over Wi-Fi from the device's **File Transfer** screen, or over the USB cable with **File Transfer → USB Transfer** and [`tools/usb_transfer/send_to_reader.py`](tools/usb_transfer/send_to_reader.py) (see [Guide §3.5.2](USER_GUIDE.md#352-usb-transfer)).
 
 **1. Flash the firmware.**
 

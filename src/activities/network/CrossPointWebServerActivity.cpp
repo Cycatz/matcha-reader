@@ -19,6 +19,7 @@
 #include "WifiSelectionActivity.h"
 #include "activities/RenderLock.h"
 #include "activities/network/CalibreConnectActivity.h"
+#include "activities/network/UsbTransferActivity.h"
 #include "components/HomeTabBar.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -183,6 +184,21 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
 #if FREEINK_CAP_USB_MSC
   if (mode == NetworkMode::USB_DRIVE) {
     activityManager.goToUsbDrive();
+    return;
+  }
+#endif
+#if MATCHA_USB_TRANSFER
+  if (mode == NetworkMode::USB_TRANSFER) {
+    auto activity = makeUniqueNoThrow<UsbTransferActivity>(renderer, mappedInput);
+    if (!activity) {
+      LOG_ERR("WEBACT", "Not enough memory for USB Transfer");
+      onGoHome();
+      return;
+    }
+    startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+      state = WebServerActivityState::MODE_SELECTION;
+      showNetworkModeSelection();
+    });
     return;
   }
 #endif

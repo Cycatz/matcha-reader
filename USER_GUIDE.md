@@ -31,6 +31,7 @@ This guide covers the **CrossPoint** firmware as shipped in Matcha Reader: the b
       - [Configuring the CrossPoint Plugin in Calibre](#configuring-the-crosspoint-plugin-in-calibre)
       - [Uploading Books](#uploading-books)
       - [Removing a Book](#removing-a-book)
+    - [3.5.2 USB Transfer](#352-usb-transfer)
     - [3.6 Settings](#36-settings)
       - [3.6.1 System](#361-system)
       - [3.6.2 Display](#362-display)
@@ -259,6 +260,7 @@ Use File Transfer to put books on the device and manage its files over Wi-Fi. Wh
 * **Calibre Wireless**: receive books from Calibre (see [3.5.1](#351-calibre-wireless-transfers)).
 * **Create Hotspot**: the device makes its own Wi-Fi network for your computer or phone to join.
 * **USB Drive**: manage the SD card from your computer over a USB cable. Only boards that support it show this option, e.g. the X4 Pro and Paper Mono.
+* **USB Transfer**: receive files from your computer over the USB cable, with a small script (see [3.5.2](#352-usb-transfer)). Boards with **USB Drive** show that instead.
 
 For the Wi-Fi modes, the device starts a small web server and shows an address. Open that address in a browser on your computer or phone. The [web server docs](./docs/webserver.md) explain how to connect and upload files.
 
@@ -311,6 +313,41 @@ The plugin connects to the device and creates a folder for each author, at the t
 #### Removing a Book
 
 You cannot remove books from the device through Calibre. Delete them on the device in **[Browse Files](#33-browse-files-screen)**, or use the web page.
+### 3.5.2 USB Transfer
+
+USB Transfer copies files from your computer to the SD card over the USB cable, with no Wi-Fi. It needs Python 3
+and pyserial (`pip install pyserial`) on the computer, and the script
+[`tools/usb_transfer/send_to_reader.py`](tools/usb_transfer/send_to_reader.py) from this repository.
+
+1. Connect the reader to the computer with a USB cable.
+2. On the reader, open **File Transfer → USB Transfer**. The screen says **Waiting for the computer**.
+3. On the computer, run the script with the files or folders to send, and the folder on the card last:
+
+   ```sh
+   python3 send_to_reader.py book.epub "My Series" /books
+   ```
+
+   Folders are sent with everything inside them, so `My Series` arrives as `/books/My Series`.
+4. The reader shows the file it is receiving and how far it is. The computer shows the speed.
+5. When the script ends, the reader says **Transfer complete**. Press **Back** to leave.
+
+Notes:
+
+* The script finds the reader by itself. If it does not, give the port: `--port /dev/ttyACM0` on Linux,
+  `--port /dev/cu.usbmodem…` on macOS or `--port COM5` on Windows.
+* On Linux, your user needs access to `/dev/ttyACM0`: run `sudo usermod -aG dialout $USER` once, then log out
+  and in again.
+* A file that is already on the card is replaced. If a run stops, run it again with `--skip-existing`: files
+  that are already on the card with the same size are skipped.
+* A file arrives under a temporary `.part` name and gets its real name only when it is complete, so a stopped
+  run never leaves a half file in place of a good one.
+* Fonts sent to `/fonts/<family>/` appear in the font list, as with a web upload.
+* The script cannot write to the folder `System Volume Information` or to the Wi-Fi, OPDS, KOReader and AI
+  passwords in `/.crosspoint/`.
+* While the screen is open, the reader writes no log lines to the USB port.
+
+The protocol is described in [docs/usb-transfer.md](docs/usb-transfer.md).
+
 ### 3.6 Settings
 
 The Settings screen has eight sections: **System**, **Display**, **Sleep**, **Library**, **Insights**, **Reader**,

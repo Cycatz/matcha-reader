@@ -33,6 +33,11 @@ void addToLogRingBuffer(const char* message) {
   logHead = (logHead + 1) % MAX_LOG_LINES;
 }
 
+static volatile bool serialMuted = false;
+
+void setLogSerialMuted(const bool muted) { serialMuted = muted; }
+bool logSerialMuted() { return serialMuted; }
+
 // Since logging can take a large amount of flash, we want to make the format string as short as possible.
 // This logPrintf prepend the timestamp, level and origin to the user-provided message, so that the user only needs to
 // provide the format string for the message itself.
@@ -69,7 +74,7 @@ void logPrintf(const char* level, const char* origin, const char* format, ...) {
   // Write even when `logSerial` reports disconnected: after a brief SOF-watchdog flap
   // (common at the 10 MHz low-power clock) HWCDC keeps `connected` false until its next
   // TX interrupt. write() queues without blocking in that state and re-arms that interrupt.
-  logSerial.print(buf);
+  if (!serialMuted) logSerial.print(buf);
 #endif
   addToLogRingBuffer(buf);
 }

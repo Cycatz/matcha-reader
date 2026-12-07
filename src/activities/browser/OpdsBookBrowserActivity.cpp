@@ -7,13 +7,11 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <LcpLicense.h>
-#include <LibraryBuilder.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <OpdsFeedParser.h>
 #include <OpdsPublicationDoc.h>
 #include <OpdsSearchTemplate.h>
-#include <Serialization.h>
 #include <StreamingJsonParser.h>
 #include <Util.h>
 #include <WolfsslCrypto.h>
@@ -24,7 +22,8 @@
 #include "CrossPointSettings.h"
 #include "LcpPassphraseStore.h"
 #include "MappedInputManager.h"
-#include "OpdsTokenStore.h"
+#include "OpdsCatalogCommon.h"
+#include "OpdsSyncActivity.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "activities/util/DetailsActivity.h"
@@ -35,9 +34,6 @@
 #include "components/icons/opdsIcons.h"
 #include "network/HttpDownloader.h"
 #include "network/LcpDevice.h"
-#include "util/BookCacheUtils.h"
-#include "util/OpdsFeedError.h"
-#include "util/OpdsFilename.h"
 #include "util/UrlUtils.h"
 
 namespace fui = freeink::ui;
@@ -49,56 +45,8 @@ constexpr int16_t PAGE_PREV = 1;
 constexpr int16_t PAGE_NEXT = 2;
 constexpr int16_t PAGE_LAST = 3;
 
-// Accept-Language from the reader's UI language, so servers that localize the
-// catalog (e.g. Lirtuel) return it translated. Primary subtag plus an English
-// fallback; derived from the exposed LANGUAGE_CODES table (e.g. "FR" -> "fr").
-std::string uiAcceptLanguage() {
-  const char* code = LANGUAGE_CODES[static_cast<int>(SETTINGS.language)];
-  std::string lang;
-  for (const char* p = code; *p && *p != '_'; ++p) {
-    lang += (*p >= 'A' && *p <= 'Z') ? static_cast<char>(*p + 32) : *p;
-  }
-  if (lang.empty() || lang == "en") return "en";
-  return lang + ",en;q=0.8";
-}
-
-// Sync row id, and the SD queue of books a sync still has to download. The
-// queue keeps heap flat however long the catalog is.
+// Sync row id.
 constexpr const char* OPDS_SYNC_ID = "opds:sync";
-constexpr const char* SYNC_QUEUE_PATH = "/.crosspoint/opds_sync.bin";
-// Guards against a feed whose next links never end.
-constexpr int MAX_SYNC_PAGES = 100;
-
-// Tells a dead server from a catalog that wants a password; both are a bare
-// "failed" to the fetch itself. Read right after a failed fetch.
-StrId feedFailureMessage() {
-  switch (classifyFeedFailure(HttpDownloader::lastStatus(), HttpDownloader::lastAnswerRedirected())) {
-    case OpdsFeedError::Unreachable:
-      return StrId::STR_FEED_UNREACHABLE;
-    case OpdsFeedError::Unauthorized:
-      return StrId::STR_FEED_UNAUTHORIZED;
-    case OpdsFeedError::Redirected:
-      return StrId::STR_FEED_REDIRECTED;
-    case OpdsFeedError::ServerError:
-      return StrId::STR_FEED_SERVER_ERROR;
-    case OpdsFeedError::Other:
-      break;
-  }
-  return StrId::STR_FETCH_FEED_FAILED;
-}
-
-StrId fetchStatusMessage(const freeink::opds::OpdsClient::FetchStatus status) {
-  switch (status) {
-    case freeink::opds::OpdsClient::FetchStatus::CredentialsMissing:
-      return StrId::STR_SET_CREDENTIALS_FIRST;
-    case freeink::opds::OpdsClient::FetchStatus::AuthFailed:
-      return StrId::STR_OPDS_AUTH_FAILED;
-    case freeink::opds::OpdsClient::FetchStatus::ParseFailed:
-      return StrId::STR_PARSE_FEED_FAILED;
-    default:
-      return feedFailureMessage();
-  }
-}
 }  // namespace
 
 OpdsBookBrowserActivity::OpdsBookBrowserActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -109,19 +57,8 @@ void OpdsBookBrowserActivity::onEnter() {
   CatalogActivity::onEnter();
   app.on(ACTION_PAGE, &OpdsBookBrowserActivity::onPageEvent, this);
 
-  // Configure the OPDS client for this server, restore any persisted token, and
-  // reset the per-session auth latches. Accept-Language localizes the catalog
-  // (both request header and language-map title resolution).
-  // Keep these two setServer calls paired, with the same URL: the transport scopes the
-  // credentials and headers the client hands it to that URL's origin.
-  opdsTransport.setServer(server.url, server.activeCustomHeaders());
-  opdsClient.setServer(server.url, server.username, server.password, server.activeCustomHeaders());
-  {
-    const OpdsTokens t = OPDS_TOKENS.get(tokenKey());
-    opdsClient.setTokens(t.accessToken, t.refreshToken, t.refreshUrl);
-  }
-  opdsClient.resetAuthState();
-  opdsClient.setAcceptLanguage(uiAcceptLanguage());
+  // Accept-Language localizes the catalog (both request header and language-map title resolution).
+  opds_catalog::setUpClient(opdsTransport, opdsClient, server);
   opdsClient.onStatus(&OpdsBookBrowserActivity::onClientStatus, this);
 
   state = State::CHECK_WIFI;
@@ -150,14 +87,6 @@ void OpdsBookBrowserActivity::activateIndex(const int index) {
 }
 
 bool OpdsBookBrowserActivity::handleCustomInput() {
-  if (state == State::DONE) {
-    int x = 0, y = 0;
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-        mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
-      startBrowse();
-    }
-    return true;
-  }
   if (state == State::BROWSING &&
       (!pageNextHref.empty() || !pagePrevHref.empty() || !pageFirstHref.empty() || !pageLastHref.empty())) {
     // On a paginated feed the side buttons belong to feed pages exclusively.
@@ -231,15 +160,6 @@ const char* OpdsBookBrowserActivity::browserTitle() const {
 void OpdsBookBrowserActivity::buildScreen(UiScreen& screen) {
   screenHeader(screen, browserTitle());
   if (buildStatusScreen(screen, /*boldError=*/false, /*showDownloadTotal=*/true)) return;
-  if (state == State::DONE) {
-    const CatalogLine heading{syncCancelled ? tr(STR_OPDS_SYNC_CANCELLED) : tr(STR_OPDS_SYNC_DONE), true};
-    if (syncTruncated) {
-      catalogCenteredBlock(screen, {heading, {syncSummary.c_str()}, {tr(STR_OPDS_SYNC_TRUNCATED)}});
-    } else {
-      catalogCenteredBlock(screen, {heading, {syncSummary.c_str()}});
-    }
-    return;
-  }
   buildBrowsingScreen(screen);
 }
 
@@ -388,9 +308,6 @@ void OpdsBookBrowserActivity::drawFooter() {
     case State::ERROR:
       labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_RETRY), "", "");
       break;
-    case State::DONE:
-      labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_OK_BUTTON), "", "");
-      break;
     default:
       labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
       break;
@@ -428,9 +345,9 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
   const auto status = opdsClient.fetchFeed(url, parser);
   // The token state may have changed (renewed, or cleared on failure); persist
   // only when an auth handshake actually ran.
-  if (opdsClient.tokensDirty()) persistTokens();
+  if (opdsClient.tokensDirty()) opds_catalog::persistTokens(opdsClient, server);
   if (status != freeink::opds::OpdsClient::FetchStatus::Ok) {
-    fail(fetchStatusMessage(status));
+    fail(opds_catalog::fetchStatusMessage(status));
     return;
   }
 
@@ -590,57 +507,6 @@ void OpdsBookBrowserActivity::onBackButton() {
   startBrowse();
 }
 
-// SD destination from the catalog's own download folder (else the global one)
-// + filename format.
-std::string OpdsBookBrowserActivity::downloadDestination(const OpdsEntry& book) const {
-  // Normalized again here: the global folder can also be set over /api/settings,
-  // which stores it as sent. A refused folder downloads to SD root.
-  const char* configured = server.downloadFolder.empty() ? SETTINGS.opdsDownloadFolder : server.downloadFolder.c_str();
-  std::string normalized;
-  if (!normalizeOpdsFolder(configured, normalized)) {
-    LOG_ERR("OPDS", "Download folder not allowed: %s, using SD root", configured);
-  }
-  const char* folder = normalized.c_str();  // "" => SD root
-  bool haveFolder = folder[0] != '\0';
-  if (haveFolder && !Storage.exists(folder) && !Storage.mkdir(folder)) {
-    // exists()-guard first: mkdir's return-on-existing is unconfirmed, and every
-    // existing caller checks exists() before mkdir. On real failure, fall back
-    // to SD root so the download is never lost.
-    LOG_ERR("OPDS", "mkdir failed for %s, using SD root", folder);
-    haveFolder = false;
-  }
-  // Titles are unbounded (a fixed char[] would truncate). Cold path (a
-  // multi-second download follows), so one reserve'd owning string is right.
-  std::string filename;
-  filename.reserve(96);
-  if (haveFolder) filename += folder;
-  filename += '/';
-  filename += opdsBookFilename(book.author, book.title, static_cast<OpdsFilenameFormat>(SETTINGS.opdsFilenameFormat));
-  return filename;
-}
-
-// A purchase link (or any misbehaving endpoint) can answer 200 with an HTML
-// page; a real EPUB is a ZIP container. Check the magic before accepting the
-// file, then register it with the caches. False = rejected (fail() called).
-bool OpdsBookBrowserActivity::verifyAndRegisterEpub(const std::string& filename) {
-  uint8_t magic[4] = {0};
-  {
-    HalFile check;
-    if (Storage.openFileForRead("OPDS", filename.c_str(), check)) {
-      check.read(magic, sizeof(magic));
-    }
-    if (check.isOpen()) check.close();  // close before any remove() on the same path
-  }
-  if (!(magic[0] == 'P' && magic[1] == 'K' && magic[2] == 3 && magic[3] == 4)) {
-    LOG_ERR("OPDS", "Downloaded file is not an EPUB (magic %02x%02x%02x%02x)", magic[0], magic[1], magic[2], magic[3]);
-    Storage.remove(filename.c_str());
-    return false;
-  }
-  clearBookCache(filename);
-  library::markLibraryIndexDirty();
-  return true;
-}
-
 // TLS needs the heap the Details screen left in SD-font tables. The catalog asks for its CJK
 // companion again when it rebuilds its rows (rebuildRowItems()).
 void OpdsBookBrowserActivity::releaseFontsForDownload() {
@@ -673,7 +539,7 @@ void OpdsBookBrowserActivity::downloadBook(const OpdsEntry& book) {
     }
     downloadUrl = resolved;
   }
-  const std::string filename = downloadDestination(book);
+  const std::string filename = opds_catalog::downloadDestination(server, book);
   LOG_DBG("OPDS", "Downloading: %s -> %s", downloadUrl.c_str(), filename.c_str());
 
   // The selected book data is now copied into the download URL, filename, and
@@ -688,7 +554,7 @@ void OpdsBookBrowserActivity::downloadBook(const OpdsEntry& book) {
   // floor, and pumps cancel input during the transfer.
   const auto result = downloadFile(downloadUrl, filename, dlAuth.username, dlAuth.password, headers);
 
-  if (result == HttpDownloader::OK && !verifyAndRegisterEpub(filename)) {
+  if (result == HttpDownloader::OK && !opds_catalog::verifyAndRegisterEpub(filename)) {
     fail(StrId::STR_OPDS_NOT_A_BOOK);
     return;
   }
@@ -696,145 +562,20 @@ void OpdsBookBrowserActivity::downloadBook(const OpdsEntry& book) {
 }
 
 void OpdsBookBrowserActivity::startSync() {
-  releaseFontsForDownload();
+  // The sync's own TLS sessions need the heap the rows hold; the feed reloads after it.
   releaseEntries();
-  cancelDownload = syncCancelled = syncTruncated = false;
-  int queued = 0, downloaded = 0, skipped = 0, failed = 0;
-  const bool walked = queueMissingBooks(queued, skipped, failed);
-  if (walked && !syncCancelled) downloadQueuedBooks(queued, downloaded, skipped, failed);
-  Storage.remove(SYNC_QUEUE_PATH);
-  resumeGlyphSlab();
-  if (!walked) return;  // fail() already showed why
-  LOG_INF("OPDS", "Sync: %d downloaded, %d skipped, %d failed", downloaded, skipped, failed);
-  char summary[96];
-  snprintf(summary, sizeof(summary), tr(STR_OPDS_SYNC_SUMMARY), downloaded, skipped, failed);
-  syncSummary = summary;
-  state = State::DONE;
-  requestUpdate();
-}
-
-// Back (or a Home gesture) between transfers; during one, downloadFile() pumps input itself.
-bool OpdsBookBrowserActivity::syncCancelRequested() {
-  mappedInput.update(true);
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) cancelDownload = true;
-  // Only the Cancel button is live: a tab tap must not leave mid-sync.
-  if (state == State::DOWNLOADING) routeTouch(mappedInput);
-  return cancelDownload;
-}
-
-// Only the root feed and its rel="next" pages: navigation entries are not
-// followed, so a whole-library root never turns into a full mirror.
-bool OpdsBookBrowserActivity::queueMissingBooks(int& queued, int& skipped, int& failed) {
-  HalFile queue;
-  if (!Storage.openFileForWrite("OPDS", SYNC_QUEUE_PATH, queue)) {
-    fail(StrId::STR_DOWNLOAD_FAILED);
-    return false;
-  }
-  std::string pageUrl = UrlUtils::buildUrl(server.url, currentPath);
-  for (int page = 0; page < MAX_SYNC_PAGES && !pageUrl.empty(); ++page) {
-    if (syncCancelRequested()) {
-      syncCancelled = true;
-      return true;
-    }
-    char status[64];
-    snprintf(status, sizeof(status), tr(STR_OPDS_SYNC_CHECKING), queued + skipped + failed);
-    statusMessage = status;
-    state = State::LOADING;
-    requestUpdate(true);
-
-    std::vector<OpdsEntry> pageEntries;
-    std::string nextUrl;
-    {
-      OpdsFeedParser parser;
-      const auto fetched = opdsClient.fetchFeed(pageUrl, parser);
-      if (opdsClient.tokensDirty()) persistTokens();
-      if (fetched != freeink::opds::OpdsClient::FetchStatus::Ok) {
-        fail(fetchStatusMessage(fetched));
-        return false;
-      }
-      if (parser.truncated()) {
-        LOG_ERR("OPDS", "Sync: feed page truncated to fit memory");
-        syncTruncated = true;
-      }
-      pageEntries = parser.takeEntries();
-      if (!parser.getNextPageUrl().empty()) nextUrl = UrlUtils::buildUrl(pageUrl, parser.getNextPageUrl());
-    }
-    for (const auto& book : pageEntries) {
-      if (book.type != OpdsEntryType::BOOK) continue;
-      // Purchases and LCP loans need the details page and a passphrase.
-      if (book.purchase || book.lcpLicense || book.href.empty()) {
-        ++failed;
-        continue;
-      }
-      const std::string dest = downloadDestination(book);
-      if (Storage.exists(dest.c_str())) {
-        ++skipped;
-        continue;
-      }
-      const uint8_t indirect = book.indirect ? 1 : 0;
-      if (!serialization::tryWriteString(queue, dest) ||
-          !serialization::tryWriteString(queue, UrlUtils::buildUrl(pageUrl, book.href)) ||
-          !serialization::tryWriteString(queue, book.title) || !serialization::tryWritePod(queue, indirect)) {
-        fail(StrId::STR_DOWNLOAD_FAILED);
-        return false;
-      }
-      ++queued;
-    }
-    pageUrl = nextUrl == pageUrl ? std::string() : std::move(nextUrl);
-  }
-  return true;
-}
-
-void OpdsBookBrowserActivity::downloadQueuedBooks(const int queued, int& downloaded, int& skipped, int& failed) {
-  HalFile queue;
-  if (queued > 0 && !Storage.openFileForRead("OPDS", SYNC_QUEUE_PATH, queue)) {
-    failed += queued;
+  auto sync = makeUniqueNoThrow<OpdsSyncActivity>(renderer, mappedInput, std::vector<OpdsServer>{server},
+                                                  OpdsSyncActivity::Origin::Catalog);
+  if (!sync) {
+    LOG_ERR("OPDS", "OOM: sync activity");
+    fail(StrId::STR_MEMORY_ERROR);
     return;
   }
-  std::string dest, url, title;
-  for (int n = 1; n <= queued; ++n) {
-    uint8_t indirect = 0;
-    if (!serialization::readString(queue, dest) || !serialization::readString(queue, url) ||
-        !serialization::readString(queue, title) || !serialization::readPod(queue, indirect)) {
-      failed += queued - n + 1;
-      return;
-    }
-    if (syncCancelRequested()) {
-      syncCancelled = true;
-      return;
-    }
-    // Two feed entries can map to one file name.
-    if (Storage.exists(dest.c_str())) {
-      ++skipped;
-      continue;
-    }
-    char counter[24];
-    snprintf(counter, sizeof(counter), "(%d/%d) ", n, queued);
-    beginDownload(counter + title);
-    if (indirect) {
-      std::string resolved;
-      bool resolvedEpub = false;
-      if (!opdsClient.resolveIndirect(url, resolved, resolvedEpub)) {
-        ++failed;
-        continue;
-      }
-      url = std::move(resolved);
-    }
-    const freeink::opds::HttpAuth auth = opdsTransport.authFor(url, opdsClient.downloadAuth());
-    std::vector<HttpDownloader::Header> headers = auth.headers;
-    if (!auth.bearer.empty()) headers.push_back({"Authorization", "Bearer " + auth.bearer});
-    const auto result = downloadFile(url, dest, auth.username, auth.password, headers);
-    if (result == HttpDownloader::ABORTED) {
-      syncCancelled = true;
-      return;
-    }
-    if (result == HttpDownloader::OK && verifyAndRegisterEpub(dest)) {
-      ++downloaded;
-    } else {
-      LOG_ERR("OPDS", "Sync: %s failed (%d)", dest.c_str(), static_cast<int>(result));
-      ++failed;
-    }
-  }
+  startActivityForResult(std::move(sync), [this](const ActivityResult&) {
+    // The sync may have refreshed the catalog's tokens.
+    opds_catalog::setUpClient(opdsTransport, opdsClient, server);
+    startBrowse();
+  });
 }
 
 // LCP acquisition: the href is a small license document (.lcpl), not the
@@ -887,7 +628,7 @@ void OpdsBookBrowserActivity::downloadLcpBook(const OpdsEntry& book) {
   // /unlock endpoint answers 422 for profiles it cannot serve), so this
   // firmware works unchanged when the service gains the production profile.
 
-  const std::string filename = downloadDestination(book);
+  const std::string filename = opds_catalog::downloadDestination(server, book);
   LOG_DBG("OPDS", "LCP fulfill: %s -> %s", licenseUrl.c_str(), filename.c_str());
 
   // Reclaim the catalog while TLS owns its record buffers, as for a plain
@@ -899,7 +640,7 @@ void OpdsBookBrowserActivity::downloadLcpBook(const OpdsEntry& book) {
     finishDownload(result);
     return;
   }
-  if (!verifyAndRegisterEpub(filename)) {
+  if (!opds_catalog::verifyAndRegisterEpub(filename)) {
     fail(StrId::STR_OPDS_NOT_A_BOOK);
     return;
   }
@@ -1253,20 +994,6 @@ void OpdsBookBrowserActivity::onClientStatus(void* ctx, const freeink::opds::Cli
   auto* self = static_cast<OpdsBookBrowserActivity*>(ctx);
   self->statusMessage = phase == freeink::opds::ClientPhase::SigningIn ? tr(STR_OPDS_SIGNING_IN) : tr(STR_LOADING);
   self->requestUpdate(true);
-}
-
-bool OpdsBookBrowserActivity::persistTokens() {
-  OpdsTokens tokens;
-  tokens.accessToken = opdsClient.accessToken();
-  tokens.refreshToken = opdsClient.refreshToken();
-  tokens.refreshUrl = opdsClient.refreshUrl();
-  const bool persisted = OPDS_TOKENS.put(tokenKey(), tokens);
-  if (!persisted) {
-    // Best-effort cache: on failure the reader just re-authenticates next
-    // session. Report it so the caller can detect it, rather than swallowing it.
-    LOG_ERR("OPDS", "Failed to persist OPDS tokens for %s", server.url.c_str());
-  }
-  return persisted;
 }
 
 // Resolves the search template lazily: OPDS 1.x servers such as calibre-web,

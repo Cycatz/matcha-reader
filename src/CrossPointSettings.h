@@ -234,6 +234,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     PWR_CALIBRE_WIRELESS = 24,
     PWR_JOIN_NETWORK = 25,
     PWR_CREATE_HOTSPOT = 26,
+    PWR_SYNC_CATALOGS = 27,
     SHORT_PWRBTN_COUNT
   };
 
@@ -272,11 +273,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     LP_SIDE_CHAPTER_SKIP = 25,
     LP_SIDE_ORIENTATION_CHANGE = 26,
     LP_SIDE_FONT_SIZE = 27,
+    // Appended after the side-only holds so stored values keep their meaning; offered everywhere.
+    LP_MENU_SYNC_CATALOGS = 28,
     LONG_PRESS_MENU_FUNCTION_COUNT
   };
   // A side hold that acts in the held button's page direction rather than running a shortcut.
   static bool isSidePageHold(const uint8_t value) {
-    return value >= LP_SIDE_CHAPTER_SKIP && value < LONG_PRESS_MENU_FUNCTION_COUNT;
+    return value >= LP_SIDE_CHAPTER_SKIP && value <= LP_SIDE_FONT_SIZE;
   }
 
   // Hide battery percentage

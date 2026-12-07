@@ -20,6 +20,7 @@ enum class ButtonShortcut : uint8_t {
   CreateHotspot,
   SyncStatsClock,
   SyncClock,
+  SyncCatalogs,
   // Run by the open book.
   NextPage,
   PrevPage,
@@ -43,9 +44,7 @@ enum class ButtonShortcut : uint8_t {
 namespace button_shortcut {
 
 // True for the shortcuts main.cpp runs whatever screen is up; the rest only act in a book.
-inline bool isGlobal(const ButtonShortcut s) {
-  return s >= ButtonShortcut::Sleep && s <= ButtonShortcut::SyncClock;
-}
+inline bool isGlobal(const ButtonShortcut s) { return s >= ButtonShortcut::Sleep && s <= ButtonShortcut::SyncCatalogs; }
 
 // A SHORT_PWRBTN value (shortPwrBtn or longPwrBtn). Confirm has no shortcut: it is a key role.
 inline ButtonShortcut fromPowerAction(const uint8_t value) {
@@ -101,6 +100,8 @@ inline ButtonShortcut fromPowerAction(const uint8_t value) {
       return ButtonShortcut::JoinNetwork;
     case S::PWR_CREATE_HOTSPOT:
       return ButtonShortcut::CreateHotspot;
+    case S::PWR_SYNC_CATALOGS:
+      return ButtonShortcut::SyncCatalogs;
     default:
       return ButtonShortcut::None;
   }
@@ -158,6 +159,8 @@ inline ButtonShortcut fromLongPressAction(const uint8_t value) {
       return ButtonShortcut::SyncStatsClock;
     case L::LP_MENU_SYNC_CLOCK:
       return ButtonShortcut::SyncClock;
+    case L::LP_MENU_SYNC_CATALOGS:
+      return ButtonShortcut::SyncCatalogs;
     default:
       return ButtonShortcut::None;
   }

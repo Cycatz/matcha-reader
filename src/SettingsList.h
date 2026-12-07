@@ -272,7 +272,8 @@ inline constexpr StrId LONG_PRESS_ACTION_LABELS[] = {StrId::STR_KOSYNC,
                                                      StrId::STR_CLOCK_SYNC,
                                                      StrId::STR_LONG_PRESS_BEHAVIOR_SKIP,
                                                      StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION,
-                                                     StrId::STR_CHANGE_FONT_SIZE};
+                                                     StrId::STR_CHANGE_FONT_SIZE,
+                                                     StrId::STR_SYNC_CATALOGS};
 static_assert(std::size(LONG_PRESS_ACTION_LABELS) == CrossPointSettings::LONG_PRESS_MENU_FUNCTION_COUNT);
 
 // Menu order of the long-press actions: Off first. The side buttons add their page holds after it.
@@ -294,7 +295,7 @@ inline std::vector<uint8_t> longPressActionOrder(const bool sideButton) {
                              C::LP_MENU_SCREENSHOT,       C::LP_MENU_AUTO_PAGE_TURN, C::LP_MENU_TILT_PAGE_TURN,
                              C::LP_MENU_FILE_BROWSER,     C::LP_MENU_HOME,           C::LP_MENU_FILE_TRANSFER,
                              C::LP_MENU_JOIN_NETWORK,     C::LP_MENU_CREATE_HOTSPOT, C::LP_MENU_CALIBRE_WIRELESS,
-                             C::LP_MENU_SYNC_STATS_CLOCK, C::LP_MENU_SYNC_CLOCK});
+                             C::LP_MENU_SYNC_STATS_CLOCK, C::LP_MENU_SYNC_CLOCK,     C::LP_MENU_SYNC_CATALOGS});
   return order;
 }
 
@@ -330,7 +331,8 @@ inline constexpr StrId POWER_ACTION_LABELS[] = {
     StrId::STR_FOCUS_READING,     StrId::STR_MARK_FINISHED,  StrId::STR_VIEW_STATS,
     StrId::STR_SCREENSHOT_BUTTON, StrId::STR_AUTO_PAGE_TURN, StrId::STR_FILE_TRANSFER,
     StrId::STR_TILT_PAGE_TURN,    StrId::STR_NIGHT_MODE,     StrId::STR_BROWSE_FILES,
-    StrId::STR_CALIBRE_WIRELESS,  StrId::STR_JOIN_NETWORK,   StrId::STR_CREATE_HOTSPOT};
+    StrId::STR_CALIBRE_WIRELESS,  StrId::STR_JOIN_NETWORK,   StrId::STR_CREATE_HOTSPOT,
+    StrId::STR_SYNC_CATALOGS};
 static_assert(std::size(POWER_ACTION_LABELS) == CrossPointSettings::SHORT_PWRBTN_COUNT);
 
 // Menu order of the power button actions. Confirm only for the short click on touch boards, where
@@ -352,6 +354,7 @@ inline std::vector<uint8_t> powerButtonOrder(const bool longPress) {
                              C::PWR_SYNC,
                              C::PWR_SYNC_STATS_CLOCK,
                              C::PWR_SYNC_CLOCK,
+                             C::PWR_SYNC_CATALOGS,
                              C::PWR_CHANGE_FONT,
                              C::PWR_FOCUS_READING,
                              C::PWR_NIGHT_MODE,

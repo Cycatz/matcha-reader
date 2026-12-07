@@ -782,6 +782,9 @@ Which rows you see depends on your device. Touch devices hide the rows that only
   - **File Transfer**: opens File Transfer, on any screen. **Join a Network**, **Create Hotspot** and **Calibre
     Wireless** open it straight in that mode.
   - **Sync Insights & Clock** and **Sync Clock**: as above, on any screen.
+  - **Sync Catalogs**: joins Wi-Fi and syncs every OPDS catalog that has its own download folder, on any screen (see
+    [Sync a catalog](#369-opds-servers-multiple-libraries)). The device restarts at the end; started in a book, it
+    reopens the book at the same page.
   - In XTC books, **Browse Files**, **Home**, **View Insights**, **Mark as Finished** and the page turns work; in manga
     only **Browse Files**, **Home** and the actions that work on any screen. The others need an EPUB.
 
@@ -882,6 +885,13 @@ A catalog with its own download folder shows a **Sync** row at the top of its fi
 - At the end, the screen shows how many books were downloaded, skipped (already there) and failed. Press **Back** or **Confirm** to return to the catalog.
 - Paid books and LCP-protected loans count as failed: download them one by one from their details page.
 - If a catalog page lists more books than fit in memory, the summary says that not every book was checked.
+
+To sync every such catalog at once, set a button to **Sync Catalogs** (see [Button actions](#button-actions)). For example, with "CWA: Articles" (`/Articles`) and "CWA: Synced" (`/Synced`), one press syncs both, one after the other. Catalogs without their own folder are left out.
+
+- The device joins your saved Wi-Fi, as **File Transfer** does. If it cannot connect, it says so.
+- The header shows the catalog that is syncing, and the screen shows `(2/5)` and the book, as above. **Back** stops the whole sync.
+- At the end, the screen lists each catalog with its downloaded, skipped and failed books, or why it could not be read. Press **Back** or **Confirm**: Wi-Fi turns off and the device restarts, back into your book at the same page, or to Home.
+- With no catalog that has its own folder, the screen says so and nothing connects.
 
 A folder cannot be a system folder or `/.crosspoint`, and cannot contain `..`. This applies to each catalog's folder and to the global **Download folder**. If you type such a folder on the device, it shows **Folder not allowed** and keeps the old folder. If the global folder was set to such a folder from the web page, books go to the SD card root.
 

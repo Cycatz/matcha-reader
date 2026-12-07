@@ -46,6 +46,7 @@
 #include "WifiCredentialStore.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "activities/browser/OpdsSyncActivity.h"
 #include "activities/home/StatsSyncActivity.h"
 #include "activities/reader/AiActivity.h"
 #include "activities/reader/EpubReaderTranslationActivity.h"
@@ -1087,6 +1088,27 @@ static void startStatsSyncFromShortcut() {
   }
 }
 
+// Sync Catalogs from a button shortcut. Like Sync Insights & Clock it replaces Home or the book on
+// boards whose Wi-Fi session ends in a restart, so Wi-Fi and TLS get that heap; the restart brings
+// the screen back. With no catalog to sync it only shows a message, so it stays on top.
+static void startCatalogSyncFromShortcut() {
+  if (OpdsSyncActivity::isRunning()) return;
+  auto catalogs = OpdsSyncActivity::catalogsWithFolder();
+  const bool replace = !catalogs.empty() && wifiSessionEndsInRestart() && activityManager.isOnlyHomeOrReader();
+  const auto origin = activityManager.isReaderActivity() ? OpdsSyncActivity::Origin::ShortcutInReader
+                                                         : OpdsSyncActivity::Origin::Shortcut;
+  auto sync = makeUniqueNoThrow<OpdsSyncActivity>(renderer, mappedInputManager, std::move(catalogs), origin);
+  if (!sync) {
+    LOG_ERR("MAIN", "OOM: OpdsSyncActivity");
+    return;
+  }
+  if (replace) {
+    activityManager.replaceActivity(std::move(sync));
+  } else {
+    activityManager.pushActivity(std::move(sync));
+  }
+}
+
 static void forceScreenRefresh() {
   LOG_DBG("MAIN", "Manual screen refresh triggered");
   if (!activityManager.handleForcedRefresh()) {
@@ -1134,6 +1156,10 @@ static bool runGlobalShortcut(const ButtonShortcut shortcut) {
       return runSyncShortcut(CrossPointSettings::SIDE_BTN_SYNC_STATS_CLOCK);
     case ButtonShortcut::SyncClock:
       return runSyncShortcut(CrossPointSettings::SIDE_BTN_SYNC_CLOCK);
+    case ButtonShortcut::SyncCatalogs:
+      // Not over a running transfer or download: it owns Wi-Fi.
+      if (!activityManager.preventAutoSleep()) startCatalogSyncFromShortcut();
+      return true;
     default:
       return false;
   }

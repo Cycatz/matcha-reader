@@ -66,8 +66,11 @@ void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& rendere
 }
 
 void catalogCenteredBlock(UiAppHost::UiScreen& screen, const std::initializer_list<CatalogLine> lines) {
-  const int count = static_cast<int>(lines.size());
-  if (count == 0) return;
+  catalogCenteredBlock(screen, lines.begin(), static_cast<int>(lines.size()));
+}
+
+void catalogCenteredBlock(UiAppHost::UiScreen& screen, const CatalogLine* const lines, const int count) {
+  if (count <= 0) return;
   // Long lines (sign-in hints, server errors) wrap instead of clipping.
   fui::TextStyle centered = screen.theme().bodyText;
   centered.align = fui::TextAlign::Center;
@@ -84,13 +87,13 @@ void catalogCenteredBlock(UiAppHost::UiScreen& screen, const std::initializer_li
     const int16_t h = fui::measureWrappedText(screen.target(), line.text ? line.text : "", styleOf(line), width).height;
     return std::max(h, screen.target().lineHeight(centered.font));
   };
-  const int blockH = std::accumulate(lines.begin(), lines.end(), gap * (count - 1),
+  const int blockH = std::accumulate(lines, lines + count, gap * (count - 1),
                                      [&](const int sum, const CatalogLine& line) { return sum + heightOf(line); });
   const fui::Rect body = screen.body();
   if (body.height > blockH) screen.spacer(static_cast<int16_t>((body.height - blockH) / 2));
-  int i = 0;
-  for (const CatalogLine& line : lines) {
-    const fui::Rect rect = screen.takeTop(heightOf(line), ++i < count ? gap : 0).inset(fui::Insets{0, pad, 0, pad});
+  for (int i = 0; i < count; ++i) {
+    const CatalogLine& line = lines[i];
+    const fui::Rect rect = screen.takeTop(heightOf(line), i + 1 < count ? gap : 0).inset(fui::Insets{0, pad, 0, pad});
     screen.target().text(rect, line.text ? line.text : "", styleOf(line));
   }
 }

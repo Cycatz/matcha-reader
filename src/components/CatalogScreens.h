@@ -31,6 +31,7 @@ struct CatalogLine {
 // Vertically centered stack of short lines in the remaining content band
 // (error screens, completion notices, sign-in hints).
 void catalogCenteredBlock(UiAppHost::UiScreen& screen, std::initializer_list<CatalogLine> lines);
+void catalogCenteredBlock(UiAppHost::UiScreen& screen, const CatalogLine* lines, int count);
 
 // Centered download screen: heading, item title, download progress and, when
 // cancelAction is a real action, a Cancel button. A progress bar is shown when

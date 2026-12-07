@@ -486,8 +486,9 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   // These controls use board-specific display-index mappings and are skipped by
   // the generic settings loop. Persisted action IDs remain stable across boards.
   // The side-only holds are not Confirm or Back actions.
-  longPressMenuFunction = clamp(doc["longPressMenuFunction"] | (uint8_t)LP_MENU_DISABLED, (uint8_t)LP_SIDE_CHAPTER_SKIP,
-                                (uint8_t)LP_MENU_DISABLED);
+  longPressMenuFunction = clamp(doc["longPressMenuFunction"] | (uint8_t)LP_MENU_DISABLED,
+                                (uint8_t)LONG_PRESS_MENU_FUNCTION_COUNT, (uint8_t)LP_MENU_DISABLED);
+  if (isSidePageHold(longPressMenuFunction)) longPressMenuFunction = LP_MENU_DISABLED;
   if (isSidePageHold(longPressBackAction)) longPressBackAction = LP_MENU_DISABLED;
   shortPwrBtn = clamp(doc["shortPwrBtn"] | (uint8_t)IGNORE, (uint8_t)SHORT_PWRBTN_COUNT, (uint8_t)IGNORE);
   if (BoardConfig::hasHomeKey() && doc["homeButtonLongPressAction"].isNull() &&

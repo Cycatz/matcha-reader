@@ -123,22 +123,8 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
   void promptLcpPassphrase(bool retry);
   // Decodes the /unlock response ({content_key: b64, expires: epoch}).
   static bool parseUnlockResponse(const std::string& response, LcpWrappedKey* wrapped, int64_t* expiresAt);
-  std::string downloadDestination(const OpdsEntry& book) const;
-  // False (file removed) when the download is not a ZIP container.
-  static bool verifyAndRegisterEpub(const std::string& filename);
-
-  // Sync: download every book of the catalog root feed (and its next pages)
-  // that is not yet in the catalog's download folder. Never deletes.
+  // The catalog's Sync row: runs OpdsSyncActivity on this catalog, then reloads the feed.
   void startSync();
-  // Walks the feed pages and queues the missing books on SD; false after fail().
-  bool queueMissingBooks(int& queued, int& skipped, int& failed);
-  void downloadQueuedBooks(int queued, int& downloaded, int& skipped, int& failed);
-  bool syncCancelRequested();
-  // Summary shown in State::DONE until Back or Confirm.
-  std::string syncSummary;
-  bool syncCancelled = false;
-  // A feed page held more books than fit in memory, so some were not checked.
-  bool syncTruncated = false;
   // Fulfilled LCP book awaiting its passphrase (path + parsed license).
   freeink::content::LcpLicense pendingLcpLicense;
   // Raw license JSON, kept verbatim for the /unlock request body.
@@ -189,10 +175,4 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
   bool ensureSearchTemplate();
   // Client status hook: reflect the login phase in the status line.
   static void onClientStatus(void* ctx, freeink::opds::ClientPhase phase);
-  // Persist the client's current token state (or clear it) for this server.
-  // Returns false (and logs) if the SD write failed, so callers can detect it.
-  bool persistTokens();
-  // Token-store key: URL plus username, so two accounts on the same server
-  // keep separate tokens. \x1f (unit separator) can't appear in either field.
-  std::string tokenKey() const { return server.url + '\x1f' + server.username; }
 };

@@ -791,11 +791,14 @@ In the Cover Grid theme the catalog stays inside the Library screen, with the ta
    - **OPDS Server URL**: The full catalog address. For Calibre Content Server it usually ends in `/opds`.
    - **Username** and **Password**: Only if the server asks you to log in.
    - **Custom Header 1** and **Custom Header 2**: Only if your server's instructions tell you to set them. Most people leave these empty. Each header is a name and a value, for example a Cloudflare Access service token: `CF-Access-Client-Id` and `CF-Access-Client-Secret`.
+   - **Download folder**: Where books from this catalog are saved, for example `/Articles`. The folder is created if it does not exist. Leave it empty to use the global **Download folder** below; the row then shows **Default (...)** with that folder.
 4. To remove a server, open it and select **Delete Server**.
 
 Your login (username and password, or a sign-in token) and the custom headers go with every request to that server's own address: catalog pages, search, book downloads, covers and sign-in. They never go to another address, for example a download link or redirect to another host, or from `https` to `http`. Each server can have up to 2 headers.
 
-The same **OPDS Servers** screen also has **Download folder** (where downloaded books are saved) and **Filename format** (how they are named).
+The same **OPDS Servers** screen also has **Download folder** (where downloaded books are saved when the catalog has no folder of its own) and **Filename format** (how they are named, for every catalog).
+
+For example, a catalog "CWA: Articles" with folder `/Articles` and a catalog "CWA: Synced" with folder `/Synced` keep their books apart. A folder cannot be a system folder or `/.crosspoint`, and cannot contain `..`.
 
 > [!NOTE]
 > Logins use standard "Basic" authentication. If your Calibre Content Server requires a login, set its authentication type to **Basic** (Digest does not work).
@@ -809,7 +812,7 @@ The device's web page lets you manage saved Wi-Fi networks and OPDS servers from
 1. On the device, open **File Transfer** and choose **Join a Network** or **Create Hotspot**.
 2. On your computer or phone, open `http://<device-ip>/settings` (the address shown on the device screen) or `http://crosspoint.local/settings`.
 3. In the **Wi-Fi Networks** card, add, edit or delete networks (network name, called SSID, plus an optional password).
-4. In the **OPDS Servers** card, add, edit or delete catalogs, including their custom headers.
+4. In the **OPDS Servers** card, add, edit or delete catalogs, including their custom headers and download folder. An empty **Download Folder** uses the global one.
 
 Good to know:
 - Saved passwords and custom header values are never shown again. A field marked **(unchanged)** already has one stored.

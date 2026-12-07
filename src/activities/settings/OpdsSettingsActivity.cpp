@@ -5,19 +5,25 @@
 #include <I18n.h>
 #include <Logging.h>
 
+#include <cstdio>
+
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
+#include "util/OpdsFilename.h"
 
 namespace fui = freeink::ui;
 
 namespace {
 // Editable fields: Name, URL, Username, Password, Custom Header 1, Custom
-// Header 2. Existing servers also show a Delete option (BASE_ITEMS + 1).
-constexpr int BASE_ITEMS = 6;
+// Header 2, Download Folder. Existing servers also show a Delete option
+// (BASE_ITEMS + 1).
+constexpr int BASE_ITEMS = 7;
 constexpr int CUSTOM_HEADER_1_INDEX = 4;
 constexpr int CUSTOM_HEADER_2_INDEX = 5;
+constexpr int DOWNLOAD_FOLDER_INDEX = 6;
 }  // namespace
 
 OpdsSettingsActivity::OpdsSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -25,9 +31,13 @@ OpdsSettingsActivity::OpdsSettingsActivity(GfxRenderer& renderer, MappedInputMan
     : UiListActivity("OpdsSettings", renderer, mappedInput), serverIndex(serverIndex) {
   // Labels never change (unlike the values, which track editServer's fields
   // live), so they're set once here rather than every buildScreen() call.
-  static constexpr StrId fieldNames[BASE_ITEMS] = {StrId::STR_SERVER_NAME,     StrId::STR_OPDS_SERVER_URL,
-                                                   StrId::STR_USERNAME,        StrId::STR_PASSWORD,
-                                                   StrId::STR_CUSTOM_HEADER_1, StrId::STR_CUSTOM_HEADER_2};
+  static constexpr StrId fieldNames[BASE_ITEMS] = {StrId::STR_SERVER_NAME,
+                                                   StrId::STR_OPDS_SERVER_URL,
+                                                   StrId::STR_USERNAME,
+                                                   StrId::STR_PASSWORD,
+                                                   StrId::STR_CUSTOM_HEADER_1,
+                                                   StrId::STR_CUSTOM_HEADER_2,
+                                                   StrId::STR_OPDS_DOWNLOAD_FOLDER};
   for (int i = 0; i < BASE_ITEMS; i++) {
     fieldRowItems[i].label = I18N.get(fieldNames[i]);
     fieldRowItems[i].actionValue = static_cast<int16_t>(i);
@@ -91,6 +101,7 @@ bool OpdsSettingsActivity::saveServer() {
   }
 
   showSaveError = !success;
+  saveErrorText = StrId::STR_ERROR_GENERAL_FAILURE;
   if (showSaveError) {
     requestUpdate();
   }
@@ -170,6 +181,22 @@ void OpdsSettingsActivity::handleSelection() {
     startActivityForResult(
         std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, I18N.get(label), prefill, 160, InputType::Text),
         handler);
+  } else if (nav.selected == DOWNLOAD_FOLDER_INDEX) {
+    auto handler = [this](const ActivityResult& result) {
+      if (result.isCancelled) return;
+      const auto& kb = std::get<KeyboardResult>(result.data);
+      if (normalizeOpdsFolder(kb.text, editServer.downloadFolder)) {
+        saveServer();
+      } else {
+        showSaveError = true;
+        saveErrorText = StrId::STR_OPDS_FOLDER_NOT_ALLOWED;
+      }
+      requestUpdate();
+    };
+    startActivityForResult(
+        std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_OPDS_DOWNLOAD_FOLDER),
+                                                editServer.downloadFolder, OPDS_FOLDER_MAX_LEN, InputType::Text),
+        handler);
   } else if (nav.selected == BASE_ITEMS && !isNewServer) {
     // Delete flow is only available for existing servers.
     if (!OPDS_STORE.removeServer(static_cast<size_t>(serverIndex))) {
@@ -211,6 +238,14 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
     fieldRowItems[CUSTOM_HEADER_1_INDEX + i].value =
         headerDisplayBuf[i].empty() ? tr(STR_NOT_SET) : headerDisplayBuf[i].c_str();
   }
+  if (editServer.downloadFolder.empty()) {
+    // Empty uses the global folder (Settings > OPDS Servers > Download folder).
+    const char* global = SETTINGS.opdsDownloadFolder[0] ? SETTINGS.opdsDownloadFolder : tr(STR_OPDS_SD_ROOT);
+    snprintf(folderDisplayBuf, sizeof(folderDisplayBuf), tr(STR_OPDS_FOLDER_DEFAULT), global);
+    fieldRowItems[DOWNLOAD_FOLDER_INDEX].value = folderDisplayBuf;
+  } else {
+    fieldRowItems[DOWNLOAD_FOLDER_INDEX].value = editServer.downloadFolder.c_str();
+  }
 
   fui::ListProps props;
   props.items = fieldRowItems;
@@ -235,6 +270,6 @@ const char* OpdsSettingsActivity::headerTitle() const {
 void OpdsSettingsActivity::drawFooter() {
   UiListActivity::drawFooter();
   if (showSaveError) {
-    GUI.drawPopup(renderer, tr(STR_ERROR_GENERAL_FAILURE));
+    GUI.drawPopup(renderer, I18N.get(saveErrorText));
   }
 }

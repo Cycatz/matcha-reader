@@ -6,7 +6,9 @@ add_executable(OpdsFilenameTest
 )
 
 target_include_directories(OpdsFilenameTest PRIVATE
+  ${REPO_ROOT}/src
   ${REPO_ROOT}/src/util
+  ${REPO_ROOT}/lib/FsHelpers
   ${REPO_ROOT}/lib/Utf8
 )
 

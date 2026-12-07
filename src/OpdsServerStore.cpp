@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "util/OpdsFilename.h"
+
 void OpdsServerStore::toJson(JsonDocument& doc) const {
   JsonArray arr = doc["servers"].to<JsonArray>();
   for (const auto& server : servers) {
@@ -14,6 +16,7 @@ void OpdsServerStore::toJson(JsonDocument& doc) const {
     obj["url"] = server.url;
     obj["username"] = server.username;
     obj["password_obf"] = obfuscation::obfuscateToBase64(server.password);
+    if (!server.downloadFolder.empty()) obj["download_folder"] = server.downloadFolder;
     JsonArray headers = obj["headers"].to<JsonArray>();
     for (const auto& header : server.customHeaders) {
       JsonObject headerObj = headers.add<JsonObject>();
@@ -38,6 +41,9 @@ bool OpdsServerStore::fromJson(JsonVariantConst doc) {
     server.url = obj["url"] | "";
     server.username = obj["username"] | "";
     server.password = extractPassword(obj, needsResave);
+    // Absent in files from older firmware. A hand-edited value that fails
+    // validation falls back to the global folder.
+    if (!normalizeOpdsFolder(obj["download_folder"] | "", server.downloadFolder)) server.downloadFolder.clear();
 
     size_t headerIndex = 0;
     for (JsonObjectConst headerObj : obj["headers"].as<JsonArrayConst>()) {

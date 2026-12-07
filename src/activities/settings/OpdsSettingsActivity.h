@@ -1,11 +1,14 @@
 #pragma once
 
+#include <I18n.h>
+
 #include "OpdsServerStore.h"
 #include "activities/UiListActivity.h"
 
 /**
  * Edit screen for a single OPDS server.
- * Shows Name, URL, Username, Password fields and a Delete option.
+ * Shows Name, URL, Username, Password, custom headers and Download Folder
+ * fields and a Delete option.
  * Used for both adding new servers and editing existing ones.
  */
 class OpdsSettingsActivity final : public UiListActivity {
@@ -22,6 +25,7 @@ class OpdsSettingsActivity final : public UiListActivity {
   OpdsServer editServer;
   bool isNewServer = false;
   bool showSaveError = false;
+  StrId saveErrorText = StrId::STR_ERROR_GENERAL_FAILURE;
 
   int listCount() const override { return getMenuItemCount(); }
   void buildScreen(UiScreen& screen) override;
@@ -33,16 +37,19 @@ class OpdsSettingsActivity final : public UiListActivity {
   void handleSelection();
   bool saveServer();
 
-  // Row storage: at most 7 rows (Name/URL/Username/Password/2 custom headers
-  // + Delete, see BASE_ITEMS in the .cpp), so a fixed-capacity array avoids
+  // Row storage: at most 8 rows (Name/URL/Username/Password/2 custom headers/
+  // Download Folder + Delete, see BASE_ITEMS in the .cpp), so a fixed-capacity array avoids
   // any heap allocation for the row list. Labels are set once in the
   // constructor (they never change); buildScreen() only refreshes the value
   // pointers.
-  static constexpr int MAX_MENU_ITEMS = 7;
+  static constexpr int MAX_MENU_ITEMS = 8;
   freeink::ui::ListItem fieldRowItems[MAX_MENU_ITEMS]{};
 
   // Masked "Name: ******" display text for the two custom header rows.
   // fieldRowItems[i].value points here, so these must outlive each render
   // (unlike Name/URL/Username, which point directly into editServer's fields).
   std::string headerDisplayBuf[OpdsServer::MAX_CUSTOM_HEADERS];
+
+  // "Default (<global folder>)" shown while the server has no folder of its own.
+  char folderDisplayBuf[96]{};
 };

@@ -66,6 +66,7 @@
 #include "util/DeleteUtils.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FirmwareIdentity.h"
+#include "util/OpdsFilename.h"
 #include "util/PluginHttp.h"
 #include "util/PluginLocations.h"
 #include "util/RenameWithState.h"
@@ -1887,7 +1888,9 @@ void CrossPointWebServer::handleGetOpdsServers() const {
   server->send(200, "application/json", "");
   server->sendContent("[");
 
-  char output[512];
+  // One server: ~150 bytes of keys, name/URL/username/folder at their keyboard
+  // limits (63/127/63/63) and two short header names. A larger entry is skipped.
+  char output[640];
   constexpr size_t outputSize = sizeof(output);
   JsonDocument doc;
 
@@ -1899,6 +1902,7 @@ void CrossPointWebServer::handleGetOpdsServers() const {
     doc["username"] = servers[i].username;
     // Never expose passwords over the API — only indicate whether one is set
     doc["hasPassword"] = !servers[i].password.empty();
+    doc["downloadFolder"] = servers[i].downloadFolder;
     // Header values may hold secrets (e.g. an auth proxy token) — same treatment as passwords
     JsonArray headersArr = doc["headers"].to<JsonArray>();
     for (const auto& header : servers[i].customHeaders) {
@@ -1940,6 +1944,13 @@ void CrossPointWebServer::handlePostOpdsServer() {
   opdsServer.url = doc["url"] | std::string("");
   opdsServer.username = doc["username"] | std::string("");
 
+  // Optional: absent keeps the stored folder on update (empty on add).
+  const bool hasFolderField = doc["downloadFolder"].is<const char*>();
+  if (hasFolderField && !normalizeOpdsFolder(doc["downloadFolder"] | "", opdsServer.downloadFolder)) {
+    server->send(400, "text/plain", "Invalid download folder");
+    return;
+  }
+
   // The password field is optional in the JSON payload. When absent (vs. present but empty),
   // we preserve the existing password — the web UI omits it when the user hasn't changed it.
   bool hasPasswordField = doc["password"].is<const char*>() || doc["password"].is<std::string>();
@@ -1973,6 +1984,7 @@ void CrossPointWebServer::handlePostOpdsServer() {
     // Preserve existing password if not explicitly provided
     if (!hasPasswordField && existing) password = existing->password;
     opdsServer.password = password;
+    if (!hasFolderField && existing) opdsServer.downloadFolder = existing->downloadFolder;
 
     for (size_t i = 0; i < OpdsServer::MAX_CUSTOM_HEADERS; i++) {
       if (hasHeadersField) {

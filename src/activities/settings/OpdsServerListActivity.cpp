@@ -21,18 +21,6 @@
 namespace fui = freeink::ui;
 
 namespace {
-// Normalizes a user-typed folder: trims spaces, "" => SD root, otherwise a
-// single leading '/' and no trailing '/'. Cold path (runs once per edit).
-std::string normalizeFolder(std::string v) {
-  while (!v.empty() && (v.front() == ' ' || v.front() == '\t')) v.erase(v.begin());
-  while (!v.empty() && (v.back() == ' ' || v.back() == '\t')) v.pop_back();
-  if (v.empty()) return "";
-  if (v.front() != '/') v.insert(v.begin(), '/');
-  while (v.size() > 1 && v.back() == '/') v.pop_back();
-  if (v == "/") return "";  // a bare slash is SD root, same as empty
-  return v;
-}
-
 // Label shown for the current OPDS filename format in the list subtitle.
 StrId opdsFormatLabel(uint8_t format) {
   switch (format) {
@@ -161,7 +149,11 @@ void OpdsServerListActivity::handleSelection() {
     auto folderHandler = [this](const ActivityResult& result) {
       if (!result.isCancelled) {
         const auto& kb = std::get<KeyboardResult>(result.data);
-        const std::string norm = normalizeFolder(kb.text);
+        std::string norm;
+        if (!normalizeOpdsFolder(kb.text, norm)) {
+          LOG_ERR("OPS", "Download folder not allowed: %s", kb.text.c_str());
+          return;
+        }
         strncpy(SETTINGS.opdsDownloadFolder, norm.c_str(), sizeof(SETTINGS.opdsDownloadFolder) - 1);
         SETTINGS.opdsDownloadFolder[sizeof(SETTINGS.opdsDownloadFolder) - 1] = '\0';
         SETTINGS.saveToFile();

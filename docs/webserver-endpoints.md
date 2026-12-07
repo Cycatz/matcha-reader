@@ -398,6 +398,7 @@ Response:
     "url": "http://calibre.local:8080/opds",
     "username": "reader",
     "hasPassword": true,
+    "downloadFolder": "/Articles",
     "headers": [
       {"name": "CF-Access-Client-Id", "hasValue": true},
       {"name": "", "hasValue": false}
@@ -409,10 +410,20 @@ Response:
 `headers` lists the server's custom header slots (up to 2). Header values are
 never returned; `hasValue` tells whether one is stored.
 
+`downloadFolder` is where books from this catalog are saved. An empty string
+means the global OPDS download folder (setting `opdsDownloadFolder`).
+
 ### `POST /api/opds`
 
 Adds or updates an OPDS server. Include `index` to update an existing entry.
 If `password` is omitted during an update, the existing password is preserved.
+
+`downloadFolder` is optional. Omitted, an update keeps the stored folder and a
+new server gets none (it uses the global folder). The device adds a leading `/`
+and drops a trailing one; `""` or `"/"` clears it. A folder with a `..` part,
+longer than 63 characters, a system folder (`System Volume Information`,
+`XTCache`) or `/.crosspoint` (which holds the saved credentials) is refused
+with `400 Invalid download folder`.
 
 `headers` is optional: one `{"name","value"}` entry per slot, in slot order.
 During an update, an entry without `value` keeps that slot's stored value, and
@@ -431,6 +442,13 @@ curl -X POST \
 curl -X POST \
   -H "Content-Type: application/json" \
   -d '{"name":"My Catalog","url":"http://calibre.local:8080/opds","username":"reader","password":"secret"}' \
+  http://crosspoint.local/api/opds
+```
+
+```bash
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -d '{"index":0,"name":"CWA: Articles","url":"https://cwa.example.com/opds","downloadFolder":"/Articles"}' \
   http://crosspoint.local/api/opds
 ```
 

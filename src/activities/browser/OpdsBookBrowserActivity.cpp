@@ -548,11 +548,13 @@ void OpdsBookBrowserActivity::onBackButton() {
   startBrowse();
 }
 
-// SD destination from the configured download folder + filename format.
+// SD destination from the catalog's own download folder (else the global one)
+// + filename format.
 std::string OpdsBookBrowserActivity::downloadDestination(const OpdsEntry& book) const {
-  // opdsDownloadFolder is already a null-terminated char[64]; use it directly —
-  // no std::string copy. exists()/mkdir() take const char*.
-  const char* folder = SETTINGS.opdsDownloadFolder;  // "" => SD root
+  // Both are already null-terminated; no std::string copy. exists()/mkdir()
+  // take const char*.
+  const char* folder =
+      server.downloadFolder.empty() ? SETTINGS.opdsDownloadFolder : server.downloadFolder.c_str();  // "" => SD root
   bool haveFolder = folder[0] != '\0';
   if (haveFolder && !Storage.exists(folder) && !Storage.mkdir(folder)) {
     // exists()-guard first: mkdir's return-on-existing is unconfirmed, and every

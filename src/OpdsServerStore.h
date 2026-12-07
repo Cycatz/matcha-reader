@@ -14,6 +14,9 @@ struct OpdsServer {
   std::string url;
   std::string username;
   std::string password;  // Plaintext in memory; obfuscated with hardware key on disk
+  // Where this catalog's downloads go, normalized by normalizeOpdsFolder().
+  // Empty = the global SETTINGS.opdsDownloadFolder.
+  std::string downloadFolder;
 
   // Extra headers sent with every request to this server (e.g. a Cloudflare
   // Access service token). Fixed-size to avoid vector growth on the settings

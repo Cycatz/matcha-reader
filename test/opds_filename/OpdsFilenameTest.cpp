@@ -72,4 +72,35 @@ TEST(PluginFilename, TruncatesUtf8StemOnCodepointBoundary) {
   EXPECT_EQ(result.substr(result.size() - 5), ".epub");
 }
 
+std::string folderOf(const std::string& typed) {
+  std::string out = "unchanged";
+  return normalizeOpdsFolder(typed, out) ? out : "rejected";
+}
+
+TEST(OpdsFolder, NormalizesSlashesAndSpaces) {
+  EXPECT_EQ(folderOf("Articles"), "/Articles");
+  EXPECT_EQ(folderOf("  /Synced/ "), "/Synced");
+  EXPECT_EQ(folderOf("//Books//CWA/./"), "/Books/CWA");
+  EXPECT_EQ(folderOf("My..Books"), "/My..Books");
+  EXPECT_EQ(folderOf("/ Books. /Old"), "/Books/Old");
+}
+
+TEST(OpdsFolder, EmptyOrRootMeansDefault) {
+  EXPECT_EQ(folderOf(""), "");
+  EXPECT_EQ(folderOf("   "), "");
+  EXPECT_EQ(folderOf("/"), "");
+}
+
+TEST(OpdsFolder, RejectsParentRefsAndProtectedFolders) {
+  EXPECT_EQ(folderOf("/Books/../.."), "rejected");
+  EXPECT_EQ(folderOf(".."), "rejected");
+  EXPECT_EQ(folderOf("/.crosspoint"), "rejected");
+  EXPECT_EQ(folderOf("/.crosspoint/opds.json"), "rejected");
+  EXPECT_EQ(folderOf("/system volume information"), "rejected");
+  EXPECT_EQ(folderOf("/XTCache/x"), "rejected");
+  EXPECT_EQ(folderOf("/XTCache. "), "rejected");
+  EXPECT_EQ(folderOf("/" + std::string(63, 'a')), "rejected");
+  EXPECT_EQ(folderOf(std::string(62, 'a')), "/" + std::string(62, 'a'));
+}
+
 }  // namespace

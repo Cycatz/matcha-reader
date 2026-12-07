@@ -863,6 +863,18 @@ The same **OPDS Servers** screen also has **Download folder** (where downloaded 
 
 For example, a catalog "CWA: Articles" with folder `/Articles` and a catalog "CWA: Synced" with folder `/Synced` keep their books apart.
 
+**Sync a catalog**
+
+A catalog with its own download folder shows a **Sync** row at the top of its first page, with the folder on the right. Select it to download every book of that page, and of the pages after it, that is not in the folder yet. For example, sync "CWA: Synced" after you add books to that shelf in Calibre-Web, and only the new books download.
+
+- A book counts as present when a file with the same name is already in the folder. The name comes from **Filename format**, as for a normal download. A renamed or moved file downloads again.
+- Sync never deletes or replaces a file.
+- Sync takes the books listed on the catalog's first page and follows its next pages. It does not open sub-catalogs (rows with **>**).
+- The screen shows `(2/5)` and the title of the book that is downloading. Press **Back** to stop. A book that was not complete is removed. Books that finished stay.
+- At the end, the screen shows how many books were downloaded, skipped (already there) and failed. Press **Back** or **Confirm** to return to the catalog.
+- Paid books and LCP-protected loans count as failed: download them one by one from their details page.
+- If a catalog page lists more books than fit in memory, the summary says that not every book was checked.
+
 A folder cannot be a system folder or `/.crosspoint`, and cannot contain `..`. This applies to each catalog's folder and to the global **Download folder**. If you type such a folder on the device, it shows **Folder not allowed** and keeps the old folder. If the global folder was set to such a folder from the web page, books go to the SD card root.
 
 > [!NOTE]

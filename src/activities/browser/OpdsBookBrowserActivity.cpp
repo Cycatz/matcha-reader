@@ -13,6 +13,7 @@
 #include <OpdsFeedParser.h>
 #include <OpdsPublicationDoc.h>
 #include <OpdsSearchTemplate.h>
+#include <Serialization.h>
 #include <StreamingJsonParser.h>
 #include <Util.h>
 #include <WolfsslCrypto.h>
@@ -61,6 +62,13 @@ std::string uiAcceptLanguage() {
   return lang + ",en;q=0.8";
 }
 
+// Sync row id, and the SD queue of books a sync still has to download. The
+// queue keeps heap flat however long the catalog is.
+constexpr const char* OPDS_SYNC_ID = "opds:sync";
+constexpr const char* SYNC_QUEUE_PATH = "/.crosspoint/opds_sync.bin";
+// Guards against a feed whose next links never end.
+constexpr int MAX_SYNC_PAGES = 100;
+
 // Tells a dead server from a catalog that wants a password; both are a bare
 // "failed" to the fetch itself. Read right after a failed fetch.
 StrId feedFailureMessage() {
@@ -77,6 +85,19 @@ StrId feedFailureMessage() {
       break;
   }
   return StrId::STR_FETCH_FEED_FAILED;
+}
+
+StrId fetchStatusMessage(const freeink::opds::OpdsClient::FetchStatus status) {
+  switch (status) {
+    case freeink::opds::OpdsClient::FetchStatus::CredentialsMissing:
+      return StrId::STR_SET_CREDENTIALS_FIRST;
+    case freeink::opds::OpdsClient::FetchStatus::AuthFailed:
+      return StrId::STR_OPDS_AUTH_FAILED;
+    case freeink::opds::OpdsClient::FetchStatus::ParseFailed:
+      return StrId::STR_PARSE_FEED_FAILED;
+    default:
+      return feedFailureMessage();
+  }
 }
 }  // namespace
 
@@ -121,10 +142,22 @@ void OpdsBookBrowserActivity::onExit() {
 void OpdsBookBrowserActivity::activateIndex(const int index) {
   app.clearTapFlash();
   const auto& entry = entries[index];
+  if (entry.id == OPDS_SYNC_ID) {
+    startSync();
+    return;
+  }
   entry.type == OpdsEntryType::BOOK ? openPublicationDetail(entry) : navigateToEntry(entry);
 }
 
 bool OpdsBookBrowserActivity::handleCustomInput() {
+  if (state == State::DONE) {
+    int x = 0, y = 0;
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
+        mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
+      startBrowse();
+    }
+    return true;
+  }
   if (state == State::BROWSING &&
       (!pageNextHref.empty() || !pagePrevHref.empty() || !pageFirstHref.empty() || !pageLastHref.empty())) {
     // On a paginated feed the side buttons belong to feed pages exclusively.
@@ -198,6 +231,15 @@ const char* OpdsBookBrowserActivity::browserTitle() const {
 void OpdsBookBrowserActivity::buildScreen(UiScreen& screen) {
   screenHeader(screen, browserTitle());
   if (buildStatusScreen(screen, /*boldError=*/false, /*showDownloadTotal=*/true)) return;
+  if (state == State::DONE) {
+    const CatalogLine heading{syncCancelled ? tr(STR_OPDS_SYNC_CANCELLED) : tr(STR_OPDS_SYNC_DONE), true};
+    if (syncTruncated) {
+      catalogCenteredBlock(screen, {heading, {syncSummary.c_str()}, {tr(STR_OPDS_SYNC_TRUNCATED)}});
+    } else {
+      catalogCenteredBlock(screen, {heading, {syncSummary.c_str()}});
+    }
+    return;
+  }
   buildBrowsingScreen(screen);
 }
 
@@ -346,6 +388,9 @@ void OpdsBookBrowserActivity::drawFooter() {
     case State::ERROR:
       labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_RETRY), "", "");
       break;
+    case State::DONE:
+      labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_OK_BUTTON), "", "");
+      break;
     default:
       labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
       break;
@@ -385,20 +430,7 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
   // only when an auth handshake actually ran.
   if (opdsClient.tokensDirty()) persistTokens();
   if (status != freeink::opds::OpdsClient::FetchStatus::Ok) {
-    switch (status) {
-      case freeink::opds::OpdsClient::FetchStatus::CredentialsMissing:
-        fail(StrId::STR_SET_CREDENTIALS_FIRST);
-        break;
-      case freeink::opds::OpdsClient::FetchStatus::AuthFailed:
-        fail(StrId::STR_OPDS_AUTH_FAILED);
-        break;
-      case freeink::opds::OpdsClient::FetchStatus::ParseFailed:
-        fail(StrId::STR_PARSE_FEED_FAILED);
-        break;
-      default:
-        fail(feedFailureMessage());
-        break;
-    }
+    fail(fetchStatusMessage(status));
     return;
   }
 
@@ -441,6 +473,16 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
   // Facet groups (sort orders, filters) come after the catalog content, each
   // under its own section heading.
   entries.insert(entries.end(), std::make_move_iterator(facetRows.begin()), std::make_move_iterator(facetRows.end()));
+
+  // Sync row on the catalog root, only when the catalog has its own folder.
+  if (navigationHistory.empty() && !server.downloadFolder.empty() && entries.size() < entries.capacity()) {
+    OpdsEntry sync;
+    sync.type = OpdsEntryType::NAVIGATION;
+    sync.id = OPDS_SYNC_ID;
+    sync.title = tr(STR_OPDS_SYNC);
+    sync.detail = server.downloadFolder;
+    entries.insert(entries.begin(), std::move(sync));
+  }
 
   // Standard OPDS user collections (loans, reading list, history), advertised
   // as feed-level links, become navigation rows under a "My Account" heading
@@ -592,7 +634,6 @@ bool OpdsBookBrowserActivity::verifyAndRegisterEpub(const std::string& filename)
   if (!(magic[0] == 'P' && magic[1] == 'K' && magic[2] == 3 && magic[3] == 4)) {
     LOG_ERR("OPDS", "Downloaded file is not an EPUB (magic %02x%02x%02x%02x)", magic[0], magic[1], magic[2], magic[3]);
     Storage.remove(filename.c_str());
-    fail(StrId::STR_OPDS_NOT_A_BOOK);
     return false;
   }
   clearBookCache(filename);
@@ -647,8 +688,153 @@ void OpdsBookBrowserActivity::downloadBook(const OpdsEntry& book) {
   // floor, and pumps cancel input during the transfer.
   const auto result = downloadFile(downloadUrl, filename, dlAuth.username, dlAuth.password, headers);
 
-  if (result == HttpDownloader::OK && !verifyAndRegisterEpub(filename)) return;
+  if (result == HttpDownloader::OK && !verifyAndRegisterEpub(filename)) {
+    fail(StrId::STR_OPDS_NOT_A_BOOK);
+    return;
+  }
   finishDownload(result);
+}
+
+void OpdsBookBrowserActivity::startSync() {
+  releaseFontsForDownload();
+  releaseEntries();
+  cancelDownload = syncCancelled = syncTruncated = false;
+  int queued = 0, downloaded = 0, skipped = 0, failed = 0;
+  const bool walked = queueMissingBooks(queued, skipped, failed);
+  if (walked && !syncCancelled) downloadQueuedBooks(queued, downloaded, skipped, failed);
+  Storage.remove(SYNC_QUEUE_PATH);
+  resumeGlyphSlab();
+  if (!walked) return;  // fail() already showed why
+  LOG_INF("OPDS", "Sync: %d downloaded, %d skipped, %d failed", downloaded, skipped, failed);
+  char summary[96];
+  snprintf(summary, sizeof(summary), tr(STR_OPDS_SYNC_SUMMARY), downloaded, skipped, failed);
+  syncSummary = summary;
+  state = State::DONE;
+  requestUpdate();
+}
+
+// Back (or a Home gesture) between transfers; during one, downloadFile() pumps input itself.
+bool OpdsBookBrowserActivity::syncCancelRequested() {
+  mappedInput.update(true);
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) cancelDownload = true;
+  // Only the Cancel button is live: a tab tap must not leave mid-sync.
+  if (state == State::DOWNLOADING) routeTouch(mappedInput);
+  return cancelDownload;
+}
+
+// Only the root feed and its rel="next" pages: navigation entries are not
+// followed, so a whole-library root never turns into a full mirror.
+bool OpdsBookBrowserActivity::queueMissingBooks(int& queued, int& skipped, int& failed) {
+  HalFile queue;
+  if (!Storage.openFileForWrite("OPDS", SYNC_QUEUE_PATH, queue)) {
+    fail(StrId::STR_DOWNLOAD_FAILED);
+    return false;
+  }
+  std::string pageUrl = UrlUtils::buildUrl(server.url, currentPath);
+  for (int page = 0; page < MAX_SYNC_PAGES && !pageUrl.empty(); ++page) {
+    if (syncCancelRequested()) {
+      syncCancelled = true;
+      return true;
+    }
+    char status[64];
+    snprintf(status, sizeof(status), tr(STR_OPDS_SYNC_CHECKING), queued + skipped + failed);
+    statusMessage = status;
+    state = State::LOADING;
+    requestUpdate(true);
+
+    std::vector<OpdsEntry> pageEntries;
+    std::string nextUrl;
+    {
+      OpdsFeedParser parser;
+      const auto fetched = opdsClient.fetchFeed(pageUrl, parser);
+      if (opdsClient.tokensDirty()) persistTokens();
+      if (fetched != freeink::opds::OpdsClient::FetchStatus::Ok) {
+        fail(fetchStatusMessage(fetched));
+        return false;
+      }
+      if (parser.truncated()) {
+        LOG_ERR("OPDS", "Sync: feed page truncated to fit memory");
+        syncTruncated = true;
+      }
+      pageEntries = parser.takeEntries();
+      if (!parser.getNextPageUrl().empty()) nextUrl = UrlUtils::buildUrl(pageUrl, parser.getNextPageUrl());
+    }
+    for (const auto& book : pageEntries) {
+      if (book.type != OpdsEntryType::BOOK) continue;
+      // Purchases and LCP loans need the details page and a passphrase.
+      if (book.purchase || book.lcpLicense || book.href.empty()) {
+        ++failed;
+        continue;
+      }
+      const std::string dest = downloadDestination(book);
+      if (Storage.exists(dest.c_str())) {
+        ++skipped;
+        continue;
+      }
+      const uint8_t indirect = book.indirect ? 1 : 0;
+      if (!serialization::tryWriteString(queue, dest) ||
+          !serialization::tryWriteString(queue, UrlUtils::buildUrl(pageUrl, book.href)) ||
+          !serialization::tryWriteString(queue, book.title) || !serialization::tryWritePod(queue, indirect)) {
+        fail(StrId::STR_DOWNLOAD_FAILED);
+        return false;
+      }
+      ++queued;
+    }
+    pageUrl = nextUrl == pageUrl ? std::string() : std::move(nextUrl);
+  }
+  return true;
+}
+
+void OpdsBookBrowserActivity::downloadQueuedBooks(const int queued, int& downloaded, int& skipped, int& failed) {
+  HalFile queue;
+  if (queued > 0 && !Storage.openFileForRead("OPDS", SYNC_QUEUE_PATH, queue)) {
+    failed += queued;
+    return;
+  }
+  std::string dest, url, title;
+  for (int n = 1; n <= queued; ++n) {
+    uint8_t indirect = 0;
+    if (!serialization::readString(queue, dest) || !serialization::readString(queue, url) ||
+        !serialization::readString(queue, title) || !serialization::readPod(queue, indirect)) {
+      failed += queued - n + 1;
+      return;
+    }
+    if (syncCancelRequested()) {
+      syncCancelled = true;
+      return;
+    }
+    // Two feed entries can map to one file name.
+    if (Storage.exists(dest.c_str())) {
+      ++skipped;
+      continue;
+    }
+    char counter[24];
+    snprintf(counter, sizeof(counter), "(%d/%d) ", n, queued);
+    beginDownload(counter + title);
+    if (indirect) {
+      std::string resolved;
+      bool resolvedEpub = false;
+      if (!opdsClient.resolveIndirect(url, resolved, resolvedEpub)) {
+        ++failed;
+        continue;
+      }
+      url = std::move(resolved);
+    }
+    const freeink::opds::HttpAuth auth = opdsTransport.authFor(url, opdsClient.downloadAuth());
+    std::vector<HttpDownloader::Header> headers = auth.headers;
+    if (!auth.bearer.empty()) headers.push_back({"Authorization", "Bearer " + auth.bearer});
+    const auto result = downloadFile(url, dest, auth.username, auth.password, headers);
+    if (result == HttpDownloader::ABORTED) {
+      syncCancelled = true;
+      return;
+    }
+    if (result == HttpDownloader::OK && verifyAndRegisterEpub(dest)) {
+      ++downloaded;
+    } else {
+      LOG_ERR("OPDS", "Sync: %s failed (%d)", dest.c_str(), static_cast<int>(result));
+      ++failed;
+    }
+  }
 }
 
 // LCP acquisition: the href is a small license document (.lcpl), not the
@@ -713,7 +899,10 @@ void OpdsBookBrowserActivity::downloadLcpBook(const OpdsEntry& book) {
     finishDownload(result);
     return;
   }
-  if (!verifyAndRegisterEpub(filename)) return;
+  if (!verifyAndRegisterEpub(filename)) {
+    fail(StrId::STR_OPDS_NOT_A_BOOK);
+    return;
+  }
 
   pendingLcpLicense = std::move(license);
   pendingLcpLicenseText = std::move(licenseText);

@@ -20,7 +20,6 @@
 
 #include "CrossPointSettings.h"
 #include "RecentBook.h"
-#include "SdCardFontSystem.h"
 #include "activities/home/EpubProgressUtil.h"
 #include "components/UITheme.h"
 #include "components/icons/cover.h"
@@ -59,7 +58,7 @@ int pairShift() { return gpio.deviceIsX3() ? PAIR_INWARD_SHIFT_X3 : 0; }
 
 int statsColumnWidth(const GfxRenderer& renderer) {
   return (isWideScreen(renderer) ? STATS_COLUMN_WIDTH_WIDE : STATS_COLUMN_WIDTH) +
-         STATS_COLUMN_GROWTH * sdFontSystem.uiFontSize();
+         STATS_COLUMN_GROWTH * UITheme::uiFontSizeStep();
 }
 
 Rect coverRectForScreen(const GfxRenderer& renderer, const Rect& rect) {
@@ -353,8 +352,7 @@ void drawIconLabel(const GfxRenderer& renderer, const uint8_t* icon, const int x
 }
 
 int footerCenterY(const GfxRenderer& renderer, const Rect& coverRect) {
-  const int hintsH = UITheme::getInstance().getMetrics().buttonHintsHeight;
-  const int footerY = renderer.getScreenHeight() - std::max(hintsH, 40) - FOOTER_BOTTOM_GAP;
+  const int footerY = renderer.getScreenHeight() - UITheme::getInstance().buttonHintsDrawHeight() - FOOTER_BOTTOM_GAP;
   return std::max(coverRect.y + coverRect.height + 120, footerY);
 }
 
@@ -484,8 +482,8 @@ void DashboardTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, co
   const int pageHeight = renderer.getScreenHeight();
   constexpr int buttonWidth = 80;
   constexpr int smallButtonHeight = 15;
-  // Taller above the Small UI Font Size (UITheme::getMetrics()).
-  const int buttonHeight = std::max(UITheme::getInstance().getMetrics().buttonHintsHeight, 40);
+  // Taller above the Small UI Font Size.
+  const int buttonHeight = UITheme::getInstance().buttonHintsDrawHeight();
   constexpr int textYOffset = 7;
   static constexpr int X4_POSITIONS[] = {58, 146, 254, 342};
   static constexpr int X3_POSITIONS[] = {65, 157, 291, 383};
@@ -501,7 +499,7 @@ void DashboardTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, co
     if (!hasLabel) continue;
     const int labelW = textWidth(renderer, SMALL_FONT_ID, labels[i]);
     // At Small every label keeps CrossInk's placement, even one wider than its tab.
-    if (sdFontSystem.uiFontSize() == 0 || labelW <= buttonWidth - 8) {
+    if (UITheme::uiFontSizeStep() == 0 || labelW <= buttonWidth - 8) {
       const int textX = positions[i] + (buttonWidth - 1 - labelW) / 2;
       renderer.drawText(SMALL_FONT_ID, textX, pageHeight - buttonHeight + textYOffset, labels[i]);
     } else if (!drawShrunkLabel(renderer, SMALL_FONT_ID, labels[i], positions[i], buttonWidth,

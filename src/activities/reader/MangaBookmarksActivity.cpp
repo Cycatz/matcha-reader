@@ -118,13 +118,13 @@ void MangaBookmarksActivity::loop() {
 
   buttonNavigator.onNextContinuous([this] {
     selectorIndex = ButtonNavigator::nextPageIndex(selectorIndex, bookmarks.size(),
-                                                   GUI.getListPageItems(getListHeight(renderer), true));
+                                                   GUI.getListPageItems(renderer, getListHeight(renderer), true));
     requestUpdate();
   });
 
   buttonNavigator.onPreviousContinuous([this] {
     selectorIndex = ButtonNavigator::previousPageIndex(selectorIndex, bookmarks.size(),
-                                                       GUI.getListPageItems(getListHeight(renderer), true));
+                                                       GUI.getListPageItems(renderer, getListHeight(renderer), true));
     requestUpdate();
   });
 }

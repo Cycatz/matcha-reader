@@ -279,8 +279,10 @@ class BaseTheme {
   // grid from this, so hit bands always match the visuals (RoundedRaff derives
   // its row height from the font, not the metrics table).
   virtual int getMenuRowHeight(const GfxRenderer& renderer) const;
-  virtual int getListRowStep(bool hasSubtitle) const;
-  virtual int getListPageItems(int contentHeight, bool hasSubtitle) const;
+  // Distance from one row's top to the next as drawList draws it, grown for the UI Font Size.
+  // Paging and touch rows use it, so they match the drawn rows.
+  virtual int getListRowStep(const GfxRenderer& renderer, bool hasSubtitle) const;
+  int getListPageItems(const GfxRenderer& renderer, int contentHeight, bool hasSubtitle) const;
   virtual void drawList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
                         const std::function<std::string(int index)>& rowTitle,
                         const std::function<std::string(int index)>& rowSubtitle = nullptr,

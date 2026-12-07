@@ -226,24 +226,13 @@ bool LyraTheme::tabIndexFromPoint(const GfxRenderer& renderer, const Rect rect, 
   return false;
 }
 
-int LyraTheme::getListRowStep(bool hasSubtitle) const {
-  int rowHeight = (hasSubtitle) ? LyraMetrics::values.listWithSubtitleRowHeight : LyraMetrics::values.listRowHeight;
-  return rowHeight + UITheme::uiLineGrowth() * (hasSubtitle ? 2 : 1);
-}
-
-int LyraTheme::getListPageItems(int contentHeight, bool hasSubtitle) const {
-  const int rowStep = getListRowStep(hasSubtitle);
-  if (rowStep <= 0) return 1;
-  return std::max(1, contentHeight / rowStep);
-}
-
 void LyraTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
                          const std::function<std::string(int index)>& rowTitle,
                          const std::function<std::string(int index)>& rowSubtitle,
                          const std::function<UIIcon(int index)>& rowIcon,
                          const std::function<std::string(int index)>& rowValue, bool highlightValue,
                          const std::function<bool(int index)>& rowDimmed, const bool showScrollbar) const {
-  int rowHeight = getListRowStep(rowSubtitle != nullptr);
+  int rowHeight = getListRowStep(renderer, rowSubtitle != nullptr);
   int pageItems = rowHeight > 0 ? std::max(1, rect.height / rowHeight) : 1;
 
   const int totalPages = (itemCount + pageItems - 1) / pageItems;
@@ -292,7 +281,10 @@ void LyraTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, 
     prewarmed |=
         prewarmRows(renderer, SMALL_FONT_ID, 1 << EpdFontFamily::REGULAR, pageStartIndex, pageEndIndex, rowSubtitle);
   }
-  int iconY = (rowSubtitle != nullptr) ? 16 : 10;
+  // In a subtitle row the subtitle starts halfway down, and the icon and value sit 14 px above
+  // that: at Small (a 60 px row) 30 and 16 px down. Both move down as the row grows.
+  const int subtitleOffset = rowHeight / 2;
+  const int iconY = (rowSubtitle != nullptr) ? subtitleOffset - 14 : 10;
   for (int i = pageStartIndex; i < itemCount && i < pageStartIndex + pageItems; i++) {
     const int itemY = rect.y + (i % pageItems) * rowHeight;
     int rowTextWidth = textWidth;
@@ -333,7 +325,7 @@ void LyraTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, 
       // Draw subtitle
       std::string subtitleText = rowSubtitle(i);
       auto subtitle = renderer.truncatedText(SMALL_FONT_ID, subtitleText.c_str(), rowTextWidth);
-      renderer.drawText(SMALL_FONT_ID, textX, itemY + 30, subtitle.c_str(), true);
+      renderer.drawText(SMALL_FONT_ID, textX, itemY + subtitleOffset, subtitle.c_str(), true);
     }
 
     // Draw value
@@ -346,7 +338,7 @@ void LyraTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, 
 
       int valueY = itemY + 6;
       if (rowSubtitle != nullptr) {
-        valueY = itemY + 16;
+        valueY = itemY + subtitleOffset - 14;
       }
       renderer.drawText(UI_10_FONT_ID, rect.x + contentWidth - LyraMetrics::values.contentSidePadding - valueWidth,
                         valueY, valueText.c_str(), !(i == selectedIndex && highlightValue));
@@ -367,8 +359,8 @@ void LyraTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
 
   const int pageHeight = renderer.getScreenHeight();
   constexpr int buttonWidth = 80;
-  // Taller above the Small UI Font Size (UITheme::getMetrics()); the touch boards draw no hints.
-  const int buttonHeight = std::max(UITheme::getInstance().getMetrics().buttonHintsHeight, 40);
+  // Taller above the Small UI Font Size.
+  const int buttonHeight = UITheme::getInstance().buttonHintsDrawHeight();
   const int buttonY = buttonHeight;  // Distance from bottom
   // Keyed to the portrait panel width: the 528-wide X3 gets more spacing than
   // the 480-wide boards (X4, X4 Pro, and the other 800x480 panels).
@@ -584,7 +576,7 @@ void LyraTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
                                const std::function<std::string(int index)>& buttonLabel,
                                const std::function<UIIcon(int index)>& rowIcon) const {
   const bool prewarmed = prewarmRows(renderer, UI_12_FONT_ID, 1 << EpdFontFamily::REGULAR, 0, buttonCount, buttonLabel);
-  const int menuRowHeight = LyraMetrics::values.menuRowHeight + UITheme::uiLineGrowth();
+  const int menuRowHeight = UITheme::getInstance().getMetrics().menuRowHeight;
   for (int i = 0; i < buttonCount; ++i) {
     int tileWidth = rect.width - LyraMetrics::values.contentSidePadding * 2;
     Rect tileRect = Rect{rect.x + LyraMetrics::values.contentSidePadding,

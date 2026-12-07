@@ -96,6 +96,7 @@ namespace {
 // the rows and bands that hold UI text by that much per line. The reader status bar keeps its
 // Small size, so its metrics stay.
 constexpr int kLineGrowthPerStep = 6;  // px per step for one line of text, with a pixel to spare
+constexpr int kHintsGrowthPerStep = 5;
 
 void growForUiFontSize(ThemeMetrics& m, const int steps) {
   if (steps <= 0) return;
@@ -107,7 +108,7 @@ void growForUiFontSize(ThemeMetrics& m, const int steps) {
   m.menuRowHeight += kLine * steps;
   m.tabBarHeight += kLine * steps;
   m.coverGridTabBarHeight += kLine * steps;
-  if (m.buttonHintsHeight > 0) m.buttonHintsHeight += 5 * steps;
+  if (m.buttonHintsHeight > 0) m.buttonHintsHeight += kHintsGrowthPerStep * steps;
 }
 }  // namespace
 
@@ -116,7 +117,7 @@ const ThemeMetrics& UITheme::getMetrics() const {
   // cached copy is refreshed when the flag differs instead of copying the struct per call.
   // The UI Font Size is the one the fonts are bound at (see SdCardFontSystem::uiFontSize()).
   const bool touch = gpio.hasTouch();
-  const uint8_t uiFontSize = sdFontSystem.uiFontSize();
+  const uint8_t uiFontSize = uiFontSizeStep();
   if (!metricsValid || touch != metricsForTouch || uiFontSize != metricsUiFontSize) {
     adjustedMetrics = *currentMetrics;
     if (touch) {
@@ -142,7 +143,7 @@ int UITheme::getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader
     reservedHeight += metrics.verticalSpacing + metrics.buttonHintsHeight;
   }
   const int availableHeight = renderer.getScreenHeight() - reservedHeight - extraReservedHeight;
-  return UITheme::getInstance().getTheme().getListPageItems(availableHeight, hasSubtitle);
+  return UITheme::getInstance().getTheme().getListPageItems(renderer, availableHeight, hasSubtitle);
 }
 
 // Screen area excluding the button hints
@@ -552,9 +553,14 @@ UIIcon UITheme::getFileIcon(const std::string& filename) {
   return File;
 }
 
-int UITheme::uiLineGrowth() { return kLineGrowthPerStep * sdFontSystem.uiFontSize(); }
+uint8_t UITheme::uiFontSizeStep() { return sdFontSystem.uiFontSize(); }
 
-int UITheme::statusBarFontId() { return sdFontSystem.uiFontSize() == 0 ? SMALL_FONT_ID : STATUS_BAR_FONT_ID; }
+int UITheme::buttonHintsDrawHeight() const {
+  const int base = currentMetrics->buttonHintsHeight;
+  return base > 0 ? base + kHintsGrowthPerStep * uiFontSizeStep() : 0;
+}
+
+int UITheme::statusBarFontId() { return uiFontSizeStep() == 0 ? SMALL_FONT_ID : STATUS_BAR_FONT_ID; }
 
 int UITheme::getStatusBarHeight() {
   const ThemeMetrics metrics = UITheme::getInstance().getMetrics();

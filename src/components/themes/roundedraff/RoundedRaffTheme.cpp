@@ -27,6 +27,16 @@ constexpr int kSelectableRowGap = 6;
 constexpr int kTitleFontId = UI_12_FONT_ID;  // Requested main title size: 12px
 constexpr int kSubtitleFontId = SMALL_FONT_ID;
 constexpr int kGuideFontId = SMALL_FONT_ID;  // Closest available to requested 6px
+// A list row with a subtitle: the title line over the subtitle line, padded.
+constexpr int kSubtitleTopPadding = 10;
+constexpr int kSubtitleBottomPadding = 10;
+constexpr int kSubtitleInterLineGap = 4;
+
+// Sized from the fonts, so the row grows with the UI Font Size and fits an SD UI font.
+int subtitleRowHeight(const GfxRenderer& renderer) {
+  return kSubtitleTopPadding + renderer.getLineHeight(kTitleFontId) + kSubtitleInterLineGap +
+         renderer.getLineHeight(kSubtitleFontId) + kSubtitleBottomPadding;
+}
 
 void drawScrollBar(const GfxRenderer& renderer, Rect rect, int itemCount, int pageStartIndex, int pageItems) {
   if (itemCount <= 0 || pageItems <= 0 || itemCount <= pageItems) {
@@ -244,14 +254,9 @@ void RoundedRaffTheme::drawTextField(const GfxRenderer& renderer, Rect rect, con
   renderer.drawLine(lineStart, lineY, lineStart + lineW - 1, lineY, thickness, true);
 }
 
-int RoundedRaffTheme::getListRowStep(bool hasSubtitle) const {
-  const int rowHeight =
-      hasSubtitle ? RoundedRaffMetrics::values.listWithSubtitleRowHeight : RoundedRaffMetrics::values.listRowHeight;
+int RoundedRaffTheme::getListRowStep(const GfxRenderer& renderer, const bool hasSubtitle) const {
+  const int rowHeight = hasSubtitle ? subtitleRowHeight(renderer) : UITheme::getInstance().getMetrics().listRowHeight;
   return rowHeight + kSelectableRowGap;
-}
-
-int RoundedRaffTheme::getListPageItems(int contentHeight, bool hasSubtitle) const {
-  return std::max(1, contentHeight / getListRowStep(hasSubtitle));
 }
 
 void RoundedRaffTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
@@ -265,14 +270,8 @@ void RoundedRaffTheme::drawList(const GfxRenderer& renderer, Rect rect, int item
   (void)rowDimmed;
   const bool hasSubtitle = static_cast<bool>(rowSubtitle);
   const int titleLineHeight = renderer.getLineHeight(kTitleFontId);
-  const int subtitleLineHeight = renderer.getLineHeight(kSubtitleFontId);
-  constexpr int subtitleTopPadding = 10;
-  constexpr int subtitleBottomPadding = 10;
-  constexpr int subtitleInterLineGap = 4;
-  const int subtitleRowHeight =
-      subtitleTopPadding + titleLineHeight + subtitleInterLineGap + subtitleLineHeight + subtitleBottomPadding;
-  const int rowHeight = hasSubtitle ? subtitleRowHeight : RoundedRaffMetrics::values.listRowHeight;
-  const int rowStep = rowHeight + kSelectableRowGap;
+  const int rowStep = getListRowStep(renderer, hasSubtitle);
+  const int rowHeight = rowStep - kSelectableRowGap;
   const int pageItems = std::max(1, rect.height / rowStep);
   const int pageStartIndex = std::max(0, selectedIndex / pageItems) * pageItems;
 
@@ -326,8 +325,8 @@ void RoundedRaffTheme::drawList(const GfxRenderer& renderer, Rect rect, int item
         renderer.drawText(kTitleFontId, rowX + kInteractiveInsetX, centeredTitleY, title.c_str(), !isSelected,
                           EpdFontFamily::BOLD);
       } else {
-        const int titleY = rowY + subtitleTopPadding;
-        const int subtitleY = titleY + titleLineHeight + subtitleInterLineGap;
+        const int titleY = rowY + kSubtitleTopPadding;
+        const int subtitleY = titleY + titleLineHeight + kSubtitleInterLineGap;
         auto subtitle =
             renderer.truncatedText(kSubtitleFontId, subtitleRaw.c_str(), textAreaWidth, EpdFontFamily::REGULAR);
         renderer.drawText(kTitleFontId, rowX + kInteractiveInsetX, titleY, title.c_str(), !isSelected,
@@ -361,7 +360,8 @@ void RoundedRaffTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, 
   const int sidePadding = 20;
   const int groupGap = 10;
   const int bottomMargin = 10;
-  const int hintHeight = RoundedRaffMetrics::values.buttonHintsHeight - 10;  // 30px total guide height
+  // 30 px at the Small UI Font Size, taller above it.
+  const int hintHeight = UITheme::getInstance().buttonHintsDrawHeight() - 10;
   const int groupWidth = (pageWidth - sidePadding * 2 - groupGap) / 2;
   const int hintY = pageHeight - hintHeight - bottomMargin;
   const int textY = hintY + (hintHeight - renderer.getLineHeight(kGuideFontId)) / 2;

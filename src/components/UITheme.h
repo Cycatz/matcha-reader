@@ -100,9 +100,13 @@ class UITheme {
   static int getStatusBarHeight();
   // Font of the reader status bar's text: the Small UI size at every UI Font Size.
   static int statusBarFontId();
-  // Pixels a row grows per line of UI text at the bound UI Font Size (0 at Small). For theme code
-  // that sizes rows from its own constexpr metrics rather than getMetrics().
-  static int uiLineGrowth();
+  // The UI Font Size the UI fonts are bound at: 0 Small, 1 Medium, 2 Large. Themes read it here,
+  // and their grown row and band heights from getMetrics().
+  static uint8_t uiFontSizeStep();
+  // Height of the front button hints as the theme draws them, grown for the UI Font Size. Unlike
+  // getMetrics().buttonHintsHeight it is not 0 on the touch boards, where that field means that
+  // no band is reserved.
+  int buttonHintsDrawHeight() const;
   static int getProgressBarHeight();
 
  private:

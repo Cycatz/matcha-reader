@@ -18,7 +18,6 @@
 
 #include "I18n.h"
 #include "RecentBooksStore.h"
-#include "SdCardFontSystem.h"
 #include "clippings/SelectionGeometry.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UIScale.h"
@@ -196,7 +195,7 @@ constexpr uint16_t kMinHintLabelScale = 192;  // 75 %
 
 bool BaseTheme::drawShrunkLabel(const GfxRenderer& renderer, const int fontId, const char* label, const int x,
                                 const int boxWidth, const int y, const int maxWidth) {
-  if (sdFontSystem.uiFontSize() == 0) return false;
+  if (UITheme::uiFontSizeStep() == 0) return false;
   const int textWidth = renderer.getTextWidth(fontId, label);
   if (textWidth <= 0) return false;
   const auto scale = static_cast<uint16_t>(std::min(256, maxWidth * 256 / textWidth));
@@ -253,8 +252,8 @@ void BaseTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
 
   const int pageHeight = renderer.getScreenHeight();
   constexpr int buttonWidth = 106;
-  // Taller above the Small UI Font Size (UITheme::getMetrics()).
-  const int buttonHeight = std::max(UITheme::getInstance().getMetrics().buttonHintsHeight, 40);
+  // Taller above the Small UI Font Size.
+  const int buttonHeight = UITheme::getInstance().buttonHintsDrawHeight();
   const int buttonY = buttonHeight;  // Distance from bottom
   // Keyed to the portrait panel width: the 528-wide X3 gets more spacing than
   // the 480-wide boards (X4, X4 Pro, and the other 800x480 panels).
@@ -348,13 +347,13 @@ void BaseTheme::drawSideButtonHints(const GfxRenderer& renderer, const char* top
   }
 }
 
-int BaseTheme::getListRowStep(bool hasSubtitle) const {
-  int rowHeight = (hasSubtitle) ? BaseMetrics::values.listWithSubtitleRowHeight : BaseMetrics::values.listRowHeight;
-  return rowHeight + UITheme::uiLineGrowth() * (hasSubtitle ? 2 : 1);
+int BaseTheme::getListRowStep(const GfxRenderer&, const bool hasSubtitle) const {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  return hasSubtitle ? metrics.listWithSubtitleRowHeight : metrics.listRowHeight;
 }
 
-int BaseTheme::getListPageItems(int contentHeight, bool hasSubtitle) const {
-  const int rowStep = getListRowStep(hasSubtitle);
+int BaseTheme::getListPageItems(const GfxRenderer& renderer, const int contentHeight, const bool hasSubtitle) const {
+  const int rowStep = getListRowStep(renderer, hasSubtitle);
   if (rowStep <= 0) return 1;
   return std::max(1, contentHeight / rowStep);
 }
@@ -393,9 +392,12 @@ void BaseTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, 
                          const std::function<UIIcon(int index)>& rowIcon,
                          const std::function<std::string(int index)>& rowValue, bool highlightValue,
                          const std::function<bool(int index)>& rowDimmed, const bool showScrollbar) const {
-  int rowHeight =
-      (rowSubtitle != nullptr) ? BaseMetrics::values.listWithSubtitleRowHeight : BaseMetrics::values.listRowHeight;
+  const int rowHeight = getListRowStep(renderer, rowSubtitle != nullptr);
   int pageItems = rowHeight > 0 ? std::max(1, rect.height / rowHeight) : 1;
+  // The subtitle sits under the title and the value beside them, both lower in a taller row: at
+  // Small (a 50 px row) 22 px and 10 px down.
+  const int subtitleOffset = rowHeight / 2 - 3;
+  const int valueOffset = subtitleOffset / 2 - 1;
 
   const int totalPages = (itemCount + pageItems - 1) / pageItems;
   if (showScrollbar && totalPages > 1) {
@@ -477,8 +479,8 @@ void BaseTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, 
       std::string subtitleText = rowSubtitle(i);
       if (!subtitleText.empty()) {
         auto subtitle = renderer.truncatedText(SMALL_FONT_ID, subtitleText.c_str(), rowTextWidth);
-        renderer.drawText(SMALL_FONT_ID, rect.x + BaseMetrics::values.contentSidePadding, itemY + 22, subtitle.c_str(),
-                          i != selectedIndex);
+        renderer.drawText(SMALL_FONT_ID, rect.x + BaseMetrics::values.contentSidePadding, itemY + subtitleOffset,
+                          subtitle.c_str(), i != selectedIndex);
       }
     }
 
@@ -486,7 +488,7 @@ void BaseTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, 
       const auto valueTextWidth = renderer.getTextWidth(UI_10_FONT_ID, valueText.c_str());
       int valueY = itemY;
       if (rowSubtitle != nullptr) {
-        valueY = itemY + 10;
+        valueY = itemY + valueOffset;
       }
       renderer.drawText(UI_10_FONT_ID, rect.x + contentWidth - BaseMetrics::values.contentSidePadding - valueTextWidth,
                         valueY, valueText.c_str(), i != selectedIndex);
@@ -1009,7 +1011,7 @@ void BaseTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
                                const std::function<std::string(int index)>& buttonLabel,
                                const std::function<UIIcon(int index)>& rowIcon) const {
   const bool prewarmed = prewarmRows(renderer, UI_10_FONT_ID, 1 << EpdFontFamily::REGULAR, 0, buttonCount, buttonLabel);
-  const int menuRowHeight = BaseMetrics::values.menuRowHeight + UITheme::uiLineGrowth();
+  const int menuRowHeight = UITheme::getInstance().getMetrics().menuRowHeight;
   for (int i = 0; i < buttonCount; ++i) {
     const int tileY = BaseMetrics::values.verticalSpacing + rect.y +
                       static_cast<int>(i) * (menuRowHeight + BaseMetrics::values.menuSpacing);

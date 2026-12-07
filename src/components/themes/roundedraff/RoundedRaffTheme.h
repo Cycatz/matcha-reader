@@ -17,7 +17,7 @@ constexpr ThemeMetrics values = {.batteryWidth = 15,
                                  .previewHeightPercent = 30,
                                  .contentSidePadding = 20,
                                  .listRowHeight = 42,
-                                 .listWithSubtitleRowHeight = 69,
+                                 .listWithSubtitleRowHeight = 69,  // drawList sizes its subtitle rows from the fonts
                                  .listRowGap = 6,
                                  .listRowRadius = 20,
                                  .listInset = 20,
@@ -106,8 +106,7 @@ class RoundedRaffTheme : public BaseTheme {
                       const std::function<UIIcon(int index)>& rowIcon) const override;
   void drawTextField(const GfxRenderer& renderer, Rect rect, int textWidth, bool cursorMode = false,
                      int contentStartX = 0, int contentWidth = 0) const override;
-  int getListRowStep(bool hasSubtitle) const override;
-  int getListPageItems(int contentHeight, bool hasSubtitle) const override;
+  int getListRowStep(const GfxRenderer& renderer, bool hasSubtitle) const override;
   void drawList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
                 const std::function<std::string(int index)>& rowTitle,
                 const std::function<std::string(int index)>& rowSubtitle = nullptr,

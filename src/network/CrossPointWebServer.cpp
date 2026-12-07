@@ -1883,15 +1883,23 @@ void CrossPointWebServer::handlePostSettings() {
 void CrossPointWebServer::handleGetOpdsServers() const {
   const auto& servers = OPDS_STORE.getServers();
 
+  // One server: ~150 bytes of keys, name/URL/username/folder at their keyboard
+  // limits (63/127/63/63) and two short header names. A larger entry is skipped.
+  // On the heap: too large for the web server task's stack.
+  constexpr size_t outputSize = 640;
+  auto outputBuf = makeUniqueNoThrow<char[]>(outputSize);
+  if (!outputBuf) {
+    LOG_ERR("WEB", "OOM: %u bytes for OPDS servers", static_cast<unsigned>(outputSize));
+    server->send(500, "text/plain", "Out of memory");
+    return;
+  }
+  char* output = outputBuf.get();
+
   // Stream JSON array incrementally to avoid allocating the full response in memory
   server->setContentLength(CONTENT_LENGTH_UNKNOWN);
   server->send(200, "application/json", "");
   server->sendContent("[");
 
-  // One server: ~150 bytes of keys, name/URL/username/folder at their keyboard
-  // limits (63/127/63/63) and two short header names. A larger entry is skipped.
-  char output[640];
-  constexpr size_t outputSize = sizeof(output);
   JsonDocument doc;
 
   for (size_t i = 0; i < servers.size(); i++) {

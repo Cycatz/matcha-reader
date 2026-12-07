@@ -426,22 +426,42 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
     sideButtonOrientationAware = follow ? 1 : 0;
     needsResave = true;
   }
-  // The page-button hold used to cover the side buttons too.
-  if (doc["sideButtonLongPress"].isNull()) {
-    switch (longPressButtonBehavior) {
-      case CHAPTER_SKIP:
-        sideButtonLongPress = SIDE_LONG_CHAPTER_SKIP;
-        break;
-      case ORIENTATION_CHANGE:
-        sideButtonLongPress = SIDE_LONG_ORIENTATION_CHANGE;
-        break;
-      case FONT_SIZE_CHANGE:
-        sideButtonLongPress = SIDE_LONG_FONT_SIZE;
-        break;
-      default:
-        sideButtonLongPress = SIDE_LONG_OFF;
-        break;
+  // One sideButtonLongPress key covered both side buttons, and before it the page-button hold
+  // covered them too. Either becomes the same choice on each button.
+  if (doc["upperSideButtonLongPress"].isNull() && doc["lowerSideButtonLongPress"].isNull()) {
+    uint8_t sideHold = LP_MENU_DISABLED;
+    if (!doc["sideButtonLongPress"].isNull()) {
+      switch (doc["sideButtonLongPress"] | (uint8_t)SIDE_LONG_OFF) {
+        case SIDE_LONG_CHAPTER_SKIP:
+          sideHold = LP_SIDE_CHAPTER_SKIP;
+          break;
+        case SIDE_LONG_ORIENTATION_CHANGE:
+          sideHold = LP_SIDE_ORIENTATION_CHANGE;
+          break;
+        case SIDE_LONG_FONT_SIZE:
+          sideHold = LP_SIDE_FONT_SIZE;
+          break;
+        default:
+          break;
+      }
+    } else {
+      switch (longPressButtonBehavior) {
+        case CHAPTER_SKIP:
+          sideHold = LP_SIDE_CHAPTER_SKIP;
+          break;
+        case ORIENTATION_CHANGE:
+          sideHold = LP_SIDE_ORIENTATION_CHANGE;
+          break;
+        case FONT_SIZE_CHANGE:
+          sideHold = LP_SIDE_FONT_SIZE;
+          break;
+        default:
+          break;
+      }
     }
+    upperSideButtonLongPress = sideHold;
+    lowerSideButtonLongPress = sideHold;
+    needsResave = true;
   }
   // Long Back opened Home while Short Back to File Browser was on.
   if (doc["longPressBackAction"].isNull() && backShortToFileBrowser) {
@@ -465,8 +485,10 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   fontFamily = clamp(storedFontFamily, BUILTIN_FONT_COUNT, 0);
   // These controls use board-specific display-index mappings and are skipped by
   // the generic settings loop. Persisted action IDs remain stable across boards.
-  longPressMenuFunction = clamp(doc["longPressMenuFunction"] | (uint8_t)LP_MENU_DISABLED,
-                                (uint8_t)LONG_PRESS_MENU_FUNCTION_COUNT, (uint8_t)LP_MENU_DISABLED);
+  // The side-only holds are not Confirm or Back actions.
+  longPressMenuFunction = clamp(doc["longPressMenuFunction"] | (uint8_t)LP_MENU_DISABLED, (uint8_t)LP_SIDE_CHAPTER_SKIP,
+                                (uint8_t)LP_MENU_DISABLED);
+  if (isSidePageHold(longPressBackAction)) longPressBackAction = LP_MENU_DISABLED;
   shortPwrBtn = clamp(doc["shortPwrBtn"] | (uint8_t)IGNORE, (uint8_t)SHORT_PWRBTN_COUNT, (uint8_t)IGNORE);
   if (BoardConfig::hasHomeKey() && doc["homeButtonLongPressAction"].isNull() &&
       !doc["longPressMenuFunction"].isNull()) {

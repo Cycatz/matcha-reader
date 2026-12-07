@@ -99,6 +99,8 @@ class ReaderActivity : public Activity {
 
   void clearEndOfBookOptionsIfNeeded();
   bool handleBackNavigation();
+  // A side button held past the hold time with a shortcut as its long press: runs it.
+  bool handleSideHold();
   // Runs a button shortcut in this book; false when this reader has no such action. The global
   // ones go back to main.cpp. A reader with more actions (EPUB) overrides this.
   virtual bool runShortcut(ButtonShortcut shortcut);

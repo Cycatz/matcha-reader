@@ -237,30 +237,57 @@ inline bool footnoteShortcutBound() {
   using C = CrossPointSettings;
   return SETTINGS.shortPwrBtn == C::FOOTNOTES || SETTINGS.longPwrBtn == C::FOOTNOTES ||
          SETTINGS.longPressMenuFunction == C::LP_MENU_FOOTNOTES ||
-         SETTINGS.longPressBackAction == C::LP_MENU_FOOTNOTES || SETTINGS.powerUpAction == C::SIDE_BTN_FOOTNOTES ||
+         SETTINGS.longPressBackAction == C::LP_MENU_FOOTNOTES ||
+         SETTINGS.upperSideButtonLongPress == C::LP_MENU_FOOTNOTES ||
+         SETTINGS.lowerSideButtonLongPress == C::LP_MENU_FOOTNOTES || SETTINGS.powerUpAction == C::SIDE_BTN_FOOTNOTES ||
          SETTINGS.upperSideButtonAction == C::SIDE_BTN_FOOTNOTES ||
          SETTINGS.lowerSideButtonAction == C::SIDE_BTN_FOOTNOTES;
 }
 
 // Long-press Confirm and Back actions, indexed by stored LONG_PRESS_MENU_FUNCTION value.
-inline constexpr StrId LONG_PRESS_ACTION_LABELS[] = {
-    StrId::STR_KOSYNC,         StrId::STR_STATE_OFF,         StrId::STR_BOOKMARK_OPTION, StrId::STR_DICTIONARY,
-    StrId::STR_READER_MENU,    StrId::STR_SAVE_CLIPPING,     StrId::STR_FOOTNOTES,       StrId::STR_SLEEP,
-    StrId::STR_CHANGE_FONT,    StrId::STR_FOCUS_READING,     StrId::STR_FORCE_REFRESH,   StrId::STR_MARK_FINISHED,
-    StrId::STR_VIEW_STATS,     StrId::STR_SCREENSHOT_BUTTON, StrId::STR_AUTO_PAGE_TURN,  StrId::STR_FILE_TRANSFER,
-    StrId::STR_TILT_PAGE_TURN, StrId::STR_NIGHT_MODE,        StrId::STR_BROWSE_FILES,    StrId::STR_CALIBRE_WIRELESS,
-    StrId::STR_JOIN_NETWORK,   StrId::STR_CREATE_HOTSPOT,    StrId::STR_HOME_SHORTCUT,   StrId::STR_SYNC_STATS_CLOCK,
-    StrId::STR_CLOCK_SYNC};
+inline constexpr StrId LONG_PRESS_ACTION_LABELS[] = {StrId::STR_KOSYNC,
+                                                     StrId::STR_STATE_OFF,
+                                                     StrId::STR_BOOKMARK_OPTION,
+                                                     StrId::STR_DICTIONARY,
+                                                     StrId::STR_READER_MENU,
+                                                     StrId::STR_SAVE_CLIPPING,
+                                                     StrId::STR_FOOTNOTES,
+                                                     StrId::STR_SLEEP,
+                                                     StrId::STR_CHANGE_FONT,
+                                                     StrId::STR_FOCUS_READING,
+                                                     StrId::STR_FORCE_REFRESH,
+                                                     StrId::STR_MARK_FINISHED,
+                                                     StrId::STR_VIEW_STATS,
+                                                     StrId::STR_SCREENSHOT_BUTTON,
+                                                     StrId::STR_AUTO_PAGE_TURN,
+                                                     StrId::STR_FILE_TRANSFER,
+                                                     StrId::STR_TILT_PAGE_TURN,
+                                                     StrId::STR_NIGHT_MODE,
+                                                     StrId::STR_BROWSE_FILES,
+                                                     StrId::STR_CALIBRE_WIRELESS,
+                                                     StrId::STR_JOIN_NETWORK,
+                                                     StrId::STR_CREATE_HOTSPOT,
+                                                     StrId::STR_HOME_SHORTCUT,
+                                                     StrId::STR_SYNC_STATS_CLOCK,
+                                                     StrId::STR_CLOCK_SYNC,
+                                                     StrId::STR_LONG_PRESS_BEHAVIOR_SKIP,
+                                                     StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION,
+                                                     StrId::STR_CHANGE_FONT_SIZE};
 static_assert(std::size(LONG_PRESS_ACTION_LABELS) == CrossPointSettings::LONG_PRESS_MENU_FUNCTION_COUNT);
 
-// Menu order of the long-press actions: Off first. Reader Menu only on boards with a Home key, which
-// have no other way to it from the long press.
-inline std::vector<uint8_t> longPressActionOrder() {
+// Menu order of the long-press actions: Off first. The side buttons add their page holds after it.
+// Reader Menu for Confirm and Back only on boards with a Home key, which have no other way to it from
+// the long press; a side button has no such conflict.
+inline std::vector<uint8_t> longPressActionOrder(const bool sideButton) {
   using C = CrossPointSettings;
   std::vector<uint8_t> order;
   order.reserve(C::LONG_PRESS_MENU_FUNCTION_COUNT);
-  order.insert(order.end(), {C::LP_MENU_DISABLED, C::LP_MENU_KOSYNC, C::LP_MENU_BOOKMARK, C::LP_MENU_DICTIONARY});
-  if (BoardConfig::hasHomeKey()) order.push_back(C::LP_MENU_READER_MENU);
+  order.push_back(C::LP_MENU_DISABLED);
+  if (sideButton) {
+    order.insert(order.end(), {C::LP_SIDE_CHAPTER_SKIP, C::LP_SIDE_ORIENTATION_CHANGE, C::LP_SIDE_FONT_SIZE});
+  }
+  order.insert(order.end(), {C::LP_MENU_KOSYNC, C::LP_MENU_BOOKMARK, C::LP_MENU_DICTIONARY});
+  if (sideButton || BoardConfig::hasHomeKey()) order.push_back(C::LP_MENU_READER_MENU);
   order.insert(order.end(), {C::LP_MENU_CREATE_CLIPPING,  C::LP_MENU_FOOTNOTES,      C::LP_MENU_SLEEP,
                              C::LP_MENU_REFRESH,          C::LP_MENU_CHANGE_FONT,    C::LP_MENU_FOCUS_READING,
                              C::LP_MENU_NIGHT_MODE,       C::LP_MENU_MARK_FINISHED,  C::LP_MENU_READING_STATS,
@@ -348,10 +375,6 @@ inline constexpr StrId LONG_PRESS_BEHAVIOR_LABELS[] = {
     StrId::STR_CHANGE_FONT_SIZE};
 static_assert(std::size(LONG_PRESS_BEHAVIOR_LABELS) == CrossPointSettings::LONG_PRESS_BUTTON_BEHAVIOR_COUNT);
 
-inline constexpr StrId SIDE_LONG_PRESS_LABELS[] = {StrId::STR_LONG_PRESS_BEHAVIOR_SKIP, StrId::STR_CHANGE_FONT_SIZE,
-                                                   StrId::STR_STATE_OFF, StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION};
-static_assert(std::size(SIDE_LONG_PRESS_LABELS) == CrossPointSettings::SIDE_LONG_PRESS_COUNT);
-
 inline constexpr StrId FRONT_ORIENTATION_LABELS[] = {StrId::STR_STATE_OFF, StrId::STR_NAV_BUTTONS,
                                                      StrId::STR_ALL_BUTTONS};
 static_assert(std::size(FRONT_ORIENTATION_LABELS) == CrossPointSettings::FRONT_ORIENTATION_AWARE_COUNT);
@@ -392,12 +415,18 @@ inline StrId upperSideButtonLabel() {
 inline StrId lowerSideButtonLabel() {
   return sideButtonsReadLeftRight() ? StrId::STR_RIGHT_SIDE_BUTTON : StrId::STR_LOWER_SIDE_BUTTON;
 }
+inline StrId upperSideLongPressLabel() {
+  return sideButtonsReadLeftRight() ? StrId::STR_LONG_PRESS_LEFT_SIDE : StrId::STR_LONG_PRESS_UPPER_SIDE;
+}
+inline StrId lowerSideLongPressLabel() {
+  return sideButtonsReadLeftRight() ? StrId::STR_LONG_PRESS_RIGHT_SIDE : StrId::STR_LONG_PRESS_LOWER_SIDE;
+}
 
 // The settings table itself, built once. Exposed separately from getSettingsList() so the
 // persistence path can walk it WITHOUT materializing a copy -- see forEachPersistableSetting().
 // Upper bound on the table's rows (rows under a disabled capability are not built), so the
 // vector is allocated once.
-constexpr size_t SETTINGS_TABLE_ROWS = 95;
+constexpr size_t SETTINGS_TABLE_ROWS = 96;
 
 inline const std::vector<SettingInfo>& settingsBaseList() {
   static const std::vector<SettingInfo> baseList = [] {
@@ -634,10 +663,10 @@ inline const std::vector<SettingInfo>& settingsBaseList() {
           // Labels are indexed by stored value; withEnumOrder() decides the menu order.
           SettingInfo::StaticEnum(StrId::STR_LONG_PRESS_MENU, &CrossPointSettings::longPressMenuFunction,
                                   LONG_PRESS_ACTION_LABELS, "longPressMenuFunction", StrId::STR_FRONT_BUTTONS)
-              .withEnumOrder(longPressActionOrder()),
+              .withEnumOrder(longPressActionOrder(/*sideButton=*/false)),
           SettingInfo::StaticEnum(StrId::STR_LONG_PRESS_BACK, &CrossPointSettings::longPressBackAction,
                                   LONG_PRESS_ACTION_LABELS, "longPressBackAction", StrId::STR_FRONT_BUTTONS)
-              .withEnumOrder(longPressActionOrder()),
+              .withEnumOrder(longPressActionOrder(/*sideButton=*/false)),
           SettingInfo::Toggle(StrId::STR_BACK_SHORT_TO_FILE_BROWSER, &CrossPointSettings::backShortToFileBrowser,
                               "backShortToFileBrowser", StrId::STR_FRONT_BUTTONS),
           // Fixed physical mapping (Upper = BTN_UP, Lower = BTN_DOWN). Every board profile defines
@@ -651,11 +680,12 @@ inline const std::vector<SettingInfo>& settingsBaseList() {
               .withEnumOrder(sideButtonOrder(/*powerUp=*/false)),
           SettingInfo::Toggle(StrId::STR_ORIENT_SIDE_BUTTONS, &CrossPointSettings::sideButtonOrientationAware,
                               "sideButtonOrientationAware", StrId::STR_SIDE_BUTTONS),
-          SettingInfo::StaticEnum(StrId::STR_SIDE_BTN_LONG_PRESS, &CrossPointSettings::sideButtonLongPress,
-                                  SIDE_LONG_PRESS_LABELS, "sideButtonLongPress", StrId::STR_SIDE_BUTTONS)
-              .withEnumOrder({CrossPointSettings::SIDE_LONG_OFF, CrossPointSettings::SIDE_LONG_CHAPTER_SKIP,
-                              CrossPointSettings::SIDE_LONG_ORIENTATION_CHANGE,
-                              CrossPointSettings::SIDE_LONG_FONT_SIZE}),
+          SettingInfo::StaticEnum(upperSideLongPressLabel(), &CrossPointSettings::upperSideButtonLongPress,
+                                  LONG_PRESS_ACTION_LABELS, "upperSideButtonLongPress", StrId::STR_SIDE_BUTTONS)
+              .withEnumOrder(longPressActionOrder(/*sideButton=*/true)),
+          SettingInfo::StaticEnum(lowerSideLongPressLabel(), &CrossPointSettings::lowerSideButtonLongPress,
+                                  LONG_PRESS_ACTION_LABELS, "lowerSideButtonLongPress", StrId::STR_SIDE_BUTTONS)
+              .withEnumOrder(longPressActionOrder(/*sideButton=*/true)),
           // Word Lookup keeps index 5 on every board -- it is Matcha's and already persisted. The
           // indices are identical on touch and button boards so a stored value keeps its meaning
           // across them; Confirm simply has no handler where a front Confirm key exists.

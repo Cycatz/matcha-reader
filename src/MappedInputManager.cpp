@@ -270,8 +270,12 @@ bool MappedInputManager::sideActionFired(const uint8_t action) const {
   if (comboAction == action) return true;
   if (gpio.isPressed(HalGPIO::BTN_POWER) || gpio.wasReleased(HalGPIO::BTN_POWER)) return false;
   if (!sideReleaseAlone()) return false;
-  return (SETTINGS.sideButtonActionForUp() == action && gpio.wasReleased(HalGPIO::BTN_UP)) ||
-         (SETTINGS.sideButtonActionForDown() == action && gpio.wasReleased(HalGPIO::BTN_DOWN));
+  // The release ending a hold that ran the button's long press is not a click.
+  const auto released = [this](const uint8_t raw) {
+    return gpio.wasReleased(raw) && (suppressedReleaseButtons & (1u << raw)) == 0;
+  };
+  return (SETTINGS.sideButtonActionForUp() == action && released(HalGPIO::BTN_UP)) ||
+         (SETTINGS.sideButtonActionForDown() == action && released(HalGPIO::BTN_DOWN));
 }
 
 bool MappedInputManager::mapButton(const Button button, bool (HalGPIO::*fn)(uint8_t) const) const {
@@ -568,6 +572,20 @@ bool MappedInputManager::wasLongPressed(const Button button, const unsigned long
   longPressFiredButtons |= held;
   suppressNextRelease(held);
   if (mapButton(button, &HalGPIO::isCapacitivePagePressed)) {
+    HalHaptics::longPress(SETTINGS.vibration == CrossPointSettings::VIBRATION_TOUCH_PAGE, SETTINGS.hapticIntensity);
+  }
+  return true;
+}
+
+bool MappedInputManager::wasSideLongPressed(const bool upper, const unsigned long thresholdMs) const {
+  const uint8_t raw = upper ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN;
+  // Alone: with Power down it is the screenshot combo, with the other side button a chord.
+  const uint16_t held = pressedRawButtons();
+  if (held != (1u << raw)) return false;
+  if ((longPressFiredButtons & held) != 0 || getHeldTime() < thresholdMs) return false;
+  longPressFiredButtons |= held;
+  suppressNextRelease(held);
+  if (gpio.isCapacitivePagePressed(raw)) {
     HalHaptics::longPress(SETTINGS.vibration == CrossPointSettings::VIBRATION_TOUCH_PAGE, SETTINGS.hapticIntensity);
   }
   return true;

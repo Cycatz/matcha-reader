@@ -62,6 +62,9 @@ class MappedInputManager {
   bool wasReleased(Button button) const;
   // One-shot threshold event while the button is down; consumes its release.
   bool wasLongPressed(Button button, unsigned long thresholdMs) const;
+  // Same, for the physical upper (BTN_UP) or lower side button held on its own, whatever role it
+  // has. Reads raw GPIO like sideActionFired(), so it works while a side action renames the button.
+  bool wasSideLongPressed(bool upper, unsigned long thresholdMs) const;
   bool consumeSuppressedRelease() const;
   bool isPressed(Button button) const;
   bool hasTouch() const;
@@ -183,6 +186,9 @@ class MappedInputManager {
   // Returns the raw front button index that was pressed this frame (or -1 if none).
   int getPressedFrontButton() const;
 
+  // True when the side pair is turned over: the lower button is PageBack, the upper PageForward.
+  bool sideDirectionSwapped() const;
+
   // True when the control axis is flipped relative to the physical buttons: always on touch boards,
   // or when button-only boards opt in, while the screen is currently INVERTED / LANDSCAPE_CCW.
   [[nodiscard]] bool isNavDirectionSwapped() const;
@@ -229,7 +235,6 @@ class MappedInputManager {
   bool frontFollowsOrientation() const;
   bool sideFollowsOrientation() const;
   bool frontMirrored() const;
-  bool sideDirectionSwapped() const;
   uint8_t frontHardware(uint8_t role) const;
   mutable ButtonShortcut shortcut = ButtonShortcut::None;
   mutable ButtonShortcut requestedGlobal = ButtonShortcut::None;

@@ -267,8 +267,17 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     LP_MENU_HOME = 22,
     LP_MENU_SYNC_STATS_CLOCK = 23,
     LP_MENU_SYNC_CLOCK = 24,
+    // Side buttons only (upperSideButtonLongPress, lowerSideButtonLongPress): the hold acts on the
+    // page in the held button's direction, so these are not offered for Confirm or Back.
+    LP_SIDE_CHAPTER_SKIP = 25,
+    LP_SIDE_ORIENTATION_CHANGE = 26,
+    LP_SIDE_FONT_SIZE = 27,
     LONG_PRESS_MENU_FUNCTION_COUNT
   };
+  // A side hold that acts in the held button's page direction rather than running a shortcut.
+  static bool isSidePageHold(const uint8_t value) {
+    return value >= LP_SIDE_CHAPTER_SKIP && value < LONG_PRESS_MENU_FUNCTION_COUNT;
+  }
 
   // Hide battery percentage
   enum HIDE_BATTERY_PERCENTAGE { HIDE_NEVER = 0, HIDE_READER = 1, HIDE_ALWAYS = 2, HIDE_BATTERY_PERCENTAGE_COUNT };
@@ -282,7 +291,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     LONG_PRESS_BUTTON_BEHAVIOR_COUNT
   };
 
-  // Side button long press in the reader. Same values as CrossInk's sideButtonLongPress.
+  // The single sideButtonLongPress key that came before the per-button ones (CrossInk's values).
+  // Read only to migrate it.
   enum SIDE_LONG_PRESS {
     SIDE_LONG_CHAPTER_SKIP = 0,
     SIDE_LONG_FONT_SIZE = 1,
@@ -501,9 +511,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // frontButtonFollowOrientation toggle, which fromJson() migrates into them.
   uint8_t frontButtonOrientationAware = FRONT_ORIENTATION_AWARE_NAV_BUTTONS;
   uint8_t sideButtonOrientationAware = 1;
-  // Side button hold in the reader. Off by default so page turns fire on press, as they did when
-  // the front-button setting covered both pairs.
-  uint8_t sideButtonLongPress = SIDE_LONG_OFF;
+  // Side button holds in the reader, a LONG_PRESS_MENU_FUNCTION value each. Fixed physical buttons
+  // like the side actions (upper = BTN_UP). Off by default so page turns fire on press.
+  uint8_t upperSideButtonLongPress = LP_MENU_DISABLED;
+  uint8_t lowerSideButtonLongPress = LP_MENU_DISABLED;
+  uint8_t sideButtonLongPressFor(const bool upper) const {
+    return upper ? upperSideButtonLongPress : lowerSideButtonLongPress;
+  }
   // Front button remap (logical -> hardware)
   // Used by MappedInputManager to translate logical buttons into physical front buttons.
   uint8_t frontButtonBack = FRONT_HW_BACK;

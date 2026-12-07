@@ -631,7 +631,7 @@ Which rows you see depends on your device. Touch devices hide the rows that only
     Front Buttons** (button devices), **Long-Press Button Behavior**, **Long-Press Menu** (button devices),
     **Long-Press Back** and **Short Back to File Browser** (button devices).
   - **Side Buttons**: **Upper Side Button in Reader**, **Lower Side Button in Reader**, **Orient Side Buttons**
-    (button devices) and **Long-Press Side Buttons**.
+    (button devices), **Long-Press Upper Button** and **Long-Press Lower Button**.
   - **Power Button**: **Short Power Button Click**, **Long Power Button Press**, **Power + Up**, **Quick return from
     links** (only while a button is set to **Links and footnotes**) and **Double-Click Power for Light** (X4 Pro).
 
@@ -693,11 +693,19 @@ Which rows you see depends on your device. Touch devices hide the rows that only
   - CrossInk's **Side Button Layout** maps to these two rows: **Prev/Next** is **Default** on both, **Next/Prev** is
     **Next Page** and **Previous Page**, **Next/Next** is **Next Page** on both, and **Disabled** is **Off** on both.
 
-- **Long-Press Side Buttons** (in Side Buttons): What holding a side button does while reading.
-  - **Off** (default): nothing extra, and the page turns as soon as you press.
-  - **Chapter Skip**: as for the front buttons below.
+- **Long-Press Upper Button** and **Long-Press Lower Button** (in Side Buttons): What holding each side button for
+  about 0.7 seconds does while reading. On the X4 Pro and X4 Classic the rows are called **Long-Press Left Button**
+  and **Long-Press Right Button**. Outside the reader a hold does nothing extra.
+  - **Off** (default): nothing extra, and the page turns as soon as you press. With any other choice the page turns
+    when you let go, and a hold never turns the page.
+  - **Chapter Skip**: as for the front buttons below, in the button's page direction. The button that goes back a
+    page goes back a chapter.
   - **Orientation Change**: the upper button turns the screen one way, the lower button the other way.
   - **Font Size Change**: the upper button makes the text larger, the lower button smaller.
+  - These three work while the button turns pages (**Default** above).
+  - Every choice of **Long-Press Back**, e.g. **Sleep**, **Bookmark**, **Night Mode**, **Dictionary** or **Browse
+    Files**, and **Reader Menu**. These work whatever the short press does.
+  - Older settings with one **Long-Press Side Buttons** choice give that choice to both buttons.
 
 - **Home Button Gestures** (devices with a Home key): What a tap, a double tap and a long press on the Home key
   do. Each can be **Off**, **Home**, **Page Turn**, **Refresh Screen**, **Links and footnotes**,
@@ -758,8 +766,8 @@ Which rows you see depends on your device. Touch devices hide the rows that only
   - Any other choice runs it instead, once per hold. To switch off, set **Short Power Button Click** to **Sleep**, or
     let the device go to sleep on its own.
 
-- <a id="button-actions"></a>**Button actions**: Besides the actions above, the power button, **Long-Press Menu** and
-  **Long-Press Back** offer these (most of them came from CrossInk):
+- <a id="button-actions"></a>**Button actions**: Besides the actions above, the power button, **Long-Press Menu**,
+  **Long-Press Back** and the side buttons' long presses offer these (most of them came from CrossInk):
   - **Sleep** and **Refresh Screen**: as above.
   - **Change Font**: switches to the next installed font.
   - **Focus Reading**: switches Focus Reading on or off (CrossInk's "Bionic Reading").
@@ -1176,7 +1184,7 @@ The Power button can turn pages too. Set **Short Power Button Click** (in **Sett
 
 ### Chapter Navigation
 
-To jump a whole chapter with a long press, open **Settings → Controls → Front Buttons** and set **Long-Press Button Behavior** to **Chapter Skip**. It is off by default. The side buttons have their own setting, **Long-Press Side Buttons** in **Side Buttons**.
+To jump a whole chapter with a long press, open **Settings → Controls → Front Buttons** and set **Long-Press Button Behavior** to **Chapter Skip**. It is off by default. Each side button has its own setting, **Long-Press Upper Button** and **Long-Press Lower Button** in **Side Buttons**.
 
 With it on, hold **Right** (or **Side Down**) for about a second to go to the next chapter. Hold **Left** (or **Side Up**) to go back to the start of the chapter, and hold again to reach the previous one.
 

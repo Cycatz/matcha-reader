@@ -1686,7 +1686,7 @@ void EpubReaderActivity::readerLoop() {
     return;
   }
 
-  auto [prevTriggered, nextTriggered, fromTilt, fromSide] =
+  auto [prevTriggered, nextTriggered, fromTilt, fromSide, sideHold] =
       ReaderUtils::detectPageTurn(mappedInput, useReversedPageTurn());
   prevTriggered = prevTriggered || touch.prev;
   nextTriggered = nextTriggered || touch.next;
@@ -1704,18 +1704,17 @@ void EpubReaderActivity::readerLoop() {
 
   const unsigned long heldMs = (touch.prev || touch.next) ? touch.heldMs : mappedInput.getHeldTime();
   const bool longPress = !fromTilt && heldMs >= ReaderUtils::SKIP_HOLD_MS;
-  // The side buttons have their own hold setting (CrossInk's numbering); the front pair and touch
-  // use the page-button one.
+  // Each side button has its own hold setting; the front pair and touch use the page-button one.
   uint8_t holdBehavior = SETTINGS.longPressButtonBehavior;
   if (fromSide && !touch.prev && !touch.next) {
-    switch (SETTINGS.sideButtonLongPress) {
-      case CrossPointSettings::SIDE_LONG_CHAPTER_SKIP:
+    switch (sideHold) {
+      case CrossPointSettings::LP_SIDE_CHAPTER_SKIP:
         holdBehavior = CrossPointSettings::CHAPTER_SKIP;
         break;
-      case CrossPointSettings::SIDE_LONG_FONT_SIZE:
+      case CrossPointSettings::LP_SIDE_FONT_SIZE:
         holdBehavior = CrossPointSettings::FONT_SIZE_CHANGE;
         break;
-      case CrossPointSettings::SIDE_LONG_ORIENTATION_CHANGE:
+      case CrossPointSettings::LP_SIDE_ORIENTATION_CHANGE:
         holdBehavior = CrossPointSettings::ORIENTATION_CHANGE;
         break;
       default:

@@ -221,6 +221,7 @@ void ReaderActivity::loop() {
     mappedInput.clearFiredShortcut();
     if (runShortcut(shortcut)) return;
   }
+  if (!inputOverPage() && handleSideHold()) return;
   readerLoop();
 }
 
@@ -248,6 +249,19 @@ bool ReaderActivity::handleBackNavigation() {
     onGoHome();
   }
   return true;
+}
+
+// Chapter Skip, Orientation Change and Font Size Change are left to detectPageTurn(): they act in
+// the held button's page direction, so each reader runs them with its page turns.
+bool ReaderActivity::handleSideHold() {
+  for (const bool upper : {true, false}) {
+    const uint8_t hold = SETTINGS.sideButtonLongPressFor(upper);
+    if (hold == CrossPointSettings::LP_MENU_DISABLED || CrossPointSettings::isSidePageHold(hold)) continue;
+    if (!mappedInput.wasSideLongPressed(upper, ReaderUtils::SKIP_HOLD_MS)) continue;
+    runShortcut(button_shortcut::fromLongPressAction(hold));
+    return true;
+  }
+  return false;
 }
 
 bool ReaderActivity::toggleFinished() {

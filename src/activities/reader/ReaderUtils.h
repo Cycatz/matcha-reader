@@ -161,8 +161,14 @@ struct PageTurnResult {
   bool prev;
   bool next;
   bool fromTilt;
-  bool fromSide;  // the side buttons turned it, so their own long-press setting applies
+  bool fromSide;     // the side buttons turned it, so their own long-press setting applies
+  uint8_t sideHold;  // with fromSide, the long-press setting of the side button that turned it
 };
+
+// The side button behind PageBack (previous) or PageForward (next) right now.
+inline bool sidePageButtonIsUpper(const MappedInputManager& input, const bool previous) {
+  return previous != input.sideDirectionSwapped();
+}
 
 // orientationOverride (>= 0) resolves the front pair against that orientation instead of the live
 // one, for a viewer that rotates the display to fit its content. reversed swaps what "previous" and
@@ -176,7 +182,8 @@ inline PageTurnResult detectPageTurnImpl(const MappedInputManager& input, const 
                                          const int orientationOverride) {
   // A pair with no long-press role turns on press; one with a role waits for the release or hold.
   const bool frontUsePress = SETTINGS.longPressButtonBehavior == SETTINGS.OFF;
-  const bool sideUsePress = SETTINGS.sideButtonLongPress == CrossPointSettings::SIDE_LONG_OFF;
+  const uint8_t sidePrevHold = SETTINGS.sideButtonLongPressFor(sidePageButtonIsUpper(input, /*previous=*/true));
+  const uint8_t sideNextHold = SETTINGS.sideButtonLongPressFor(sidePageButtonIsUpper(input, /*previous=*/false));
   const bool tiltNext = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedForward();
   const bool tiltPrev = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedBack();
   // The FRONT pair turns pages, whichever screen axis that pair currently serves: left/right in
@@ -193,13 +200,21 @@ inline PageTurnResult detectPageTurnImpl(const MappedInputManager& input, const 
     if (usePress) return input.wasPressed(button);
     return input.wasLongPressed(button, SKIP_HOLD_MS) || input.wasReleased(button);
   };
-  const bool sidePrev = pageButtonTriggered(MappedInputManager::Button::PageBack, sideUsePress);
-  const bool sideNext = pageButtonTriggered(MappedInputManager::Button::PageForward, sideUsePress);
+  // A side hold that runs a shortcut belongs to ReaderActivity::handleSideHold(), which takes it
+  // before this runs and swallows its release, so here only the release turns the page.
+  const auto sideButtonTriggered = [&](const MappedInputManager::Button button, const uint8_t hold) {
+    if (hold == CrossPointSettings::LP_MENU_DISABLED) return input.wasPressed(button);
+    if (CrossPointSettings::isSidePageHold(hold)) return pageButtonTriggered(button, false);
+    return input.wasReleased(button);
+  };
+  const bool sidePrev = sideButtonTriggered(MappedInputManager::Button::PageBack, sidePrevHold);
+  const bool sideNext = sideButtonTriggered(MappedInputManager::Button::PageForward, sideNextHold);
   const bool frontPrev = pageButtonTriggered(prevButton, frontUsePress);
   const bool frontNext = pageButtonTriggered(nextButton, frontUsePress);
   const bool prev = tiltPrev || sidePrev || frontPrev;
   const bool next = input.homeButtonAction() == HomeButtonAction::NextPage || tiltNext || sideNext || frontNext;
   const bool fromSide = (sidePrev || sideNext) && !frontPrev && !frontNext;
+  const uint8_t sideHold = sidePrev ? sidePrevHold : sideNextHold;
   // Explicit page bindings: the X3/X4 per-button side actions and the power-button page
   // shortcuts. These name a DIRECTION the user chose by hand, so Reversed Page Turn does not
   // apply to them -- they are added after the swap below, and a button set to "Next Page"
@@ -213,8 +228,8 @@ inline PageTurnResult detectPageTurnImpl(const MappedInputManager& input, const 
                             (SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN &&
                              input.wasReleased(MappedInputManager::Button::Power));
   const bool tilt = tiltPrev || tiltNext;
-  if (reversed) return {next || explicitPrev, prev || explicitNext, tilt, fromSide};
-  return {prev || explicitPrev, next || explicitNext, tilt, fromSide};
+  if (reversed) return {next || explicitPrev, prev || explicitNext, tilt, fromSide, sideHold};
+  return {prev || explicitPrev, next || explicitNext, tilt, fromSide, sideHold};
 }
 
 // Page turns resolved against the live orientation -- the normal case.

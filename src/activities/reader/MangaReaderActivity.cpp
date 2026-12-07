@@ -755,7 +755,7 @@ void MangaReaderActivity::loop() {
   // With the toggle on, the left button advances -- into the panels and on through the pages --
   // and the right button goes back, matching how manga is read.
   const bool reversedTurn = SETTINGS.reversePageTurn != 0;
-  auto [prevTriggered, nextTriggered, fromTilt, fromSide] =
+  auto [prevTriggered, nextTriggered, fromTilt, fromSide, sideHold] =
       ReaderUtils::detectPageTurnForOrientation(mappedInput, reversedTurn, SETTINGS.orientation);
   prevTriggered = prevTriggered || touch.prev;
   nextTriggered = nextTriggered || touch.next;

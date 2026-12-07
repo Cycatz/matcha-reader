@@ -119,7 +119,7 @@ void XtcReaderActivity::readerLoop() {
 
   if (handleBackNavigation()) return;
 
-  auto [prevTriggered, nextTriggered, fromTilt, fromSide] = ReaderUtils::detectPageTurn(mappedInput);
+  auto [prevTriggered, nextTriggered, fromTilt, fromSide, sideHold] = ReaderUtils::detectPageTurn(mappedInput);
   prevTriggered = prevTriggered || touch.prev;
   nextTriggered = nextTriggered || touch.next;
   if (!prevTriggered && !nextTriggered) {
@@ -131,7 +131,7 @@ void XtcReaderActivity::readerLoop() {
   if (handleEndOfBookPageTurn(prevTriggered, nextTriggered)) return;
 
   const unsigned long heldMs = (touch.prev || touch.next) ? touch.heldMs : mappedInput.getHeldTime();
-  const bool holdSkips = fromSide ? SETTINGS.sideButtonLongPress == CrossPointSettings::SIDE_LONG_CHAPTER_SKIP
+  const bool holdSkips = fromSide ? sideHold == CrossPointSettings::LP_SIDE_CHAPTER_SKIP
                                   : SETTINGS.longPressButtonBehavior == CrossPointSettings::CHAPTER_SKIP;
   const bool skipPages = !fromTilt && holdSkips && heldMs >= ReaderUtils::SKIP_HOLD_MS;
   const int skipAmount = skipPages ? 10 : 1;

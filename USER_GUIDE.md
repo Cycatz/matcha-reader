@@ -548,6 +548,10 @@ to that book only.
 - **Reader Menu Style**: How the reader menu looks: **List** (default), a full-screen list, or **Toolbar**, a dock
   at the bottom of the page.
 
+- **Translate To**: the language that **Translate Page** and selection translation write in: **English** (default),
+  **Traditional Chinese (Taiwan)** (with Taiwan wording, 台灣用語), **Simplified Chinese**, **Japanese**,
+  **Korean**, **French**, **German** or **Spanish**. See [§6.2](#62-page-translation).
+
 - **Customise Status Bar**: The line of information at the edge of the page while you read. Set it up one item at a
   time: chapter page count, book progress percentage, progress bar (book, chapter or hidden) and its thickness, title,
   battery, the status bar for XTC files, and the clock when the device knows the time.
@@ -1358,7 +1362,8 @@ the clock at any time, see [Syncing the Clock](#syncing-the-clock).
 
 ### 6.2 Page Translation
 
-Reader menu → **Translate Page** translates the current page into English.
+Reader menu → **Translate Page** translates the current page into English. To get another language, change
+**Settings → Reader → Translate To**.
 
 **Before the first use**, get a Gemini API key from Google and save it as a text file named `gemini.key` in the
 `/.system/` folder on the SD card. A `/system/` folder works too. The dotted name hides the folder in the file

@@ -511,6 +511,13 @@ inline const std::vector<SettingInfo>& settingsBaseList() {
           SettingInfo::Enum(StrId::STR_READER_MENU_STYLE, &CrossPointSettings::readerMenuStyle,
                             {StrId::STR_MENU_STYLE_LIST, StrId::STR_MENU_STYLE_TOOLBAR}, "readerMenuStyle",
                             StrId::STR_CAT_READER),
+          // Order matches CrossPointSettings::TRANSLATE_TO.
+          SettingInfo::Enum(
+              StrId::STR_TRANSLATE_TO, &CrossPointSettings::translateTo,
+              {StrId::STR_TRANSLATE_TO_ENGLISH, StrId::STR_TRANSLATE_TO_ZH_TW, StrId::STR_TRANSLATE_TO_ZH_CN,
+               StrId::STR_TRANSLATE_TO_JAPANESE, StrId::STR_TRANSLATE_TO_KOREAN, StrId::STR_TRANSLATE_TO_FRENCH,
+               StrId::STR_TRANSLATE_TO_GERMAN, StrId::STR_TRANSLATE_TO_SPANISH},
+              "translateTo", StrId::STR_CAT_READER),
       // --- Controls ---
       // Front buttons first, then the side buttons, then the touch equivalents. The Shortcuts
       // and Remap rows are actions, inserted ahead of these in SettingsActivity. No Side Button

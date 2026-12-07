@@ -259,6 +259,18 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // overlay (top/bottom bars with Contents / Text / More bottom-sheet panels)
   // painted over the page.
   enum READER_MENU_STYLE { READER_MENU_LIST = 0, READER_MENU_TOOLBAR = 1, READER_MENU_STYLE_COUNT };
+  // Page translation target language. Stored values; append new ones at the end.
+  enum TRANSLATE_TO {
+    TRANSLATE_TO_ENGLISH = 0,
+    TRANSLATE_TO_ZH_TW,
+    TRANSLATE_TO_ZH_CN,
+    TRANSLATE_TO_JAPANESE,
+    TRANSLATE_TO_KOREAN,
+    TRANSLATE_TO_FRENCH,
+    TRANSLATE_TO_GERMAN,
+    TRANSLATE_TO_SPANISH,
+    TRANSLATE_TO_COUNT
+  };
 
   enum TILT_PAGE_TURN { TILT_OFF = 0, TILT_NORMAL = 1, TILT_NVERTED = 2, TILT_PAGE_TURN_COUNT };
   enum VIBRATION { VIBRATION_TOUCH = 0, VIBRATION_TOUCH_PAGE = 1, VIBRATION_OFF = 2 };
@@ -517,6 +529,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Focus Reading - emphasizes the first part of words with bold
   uint8_t focusReadingEnabled = 0;
   uint8_t readerMenuStyle = READER_MENU_LIST;
+  uint8_t translateTo = TRANSLATE_TO_ENGLISH;
   // SD card font family name (empty = use built-in fontFamily)
   char sdFontFamilyName[32] = "";
   // SD card family for menus and other UI text (empty = the built-in UI font)

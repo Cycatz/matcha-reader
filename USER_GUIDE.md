@@ -419,7 +419,13 @@ any profile of **Settings → Reader → Text Settings**.
   - **Dashboard**: Home shows the last book's cover with its reading stats, as in CrossInk (see
     [3.1.2](#312-dashboard-theme)). Buttons only.
 
-- **UI Font**: The font of the menus and other screens outside the book. **Default** is the built-in font. The list also shows the font families on the SD card that have 8, 10 and 12 pt sizes. Characters the chosen font lacks come from the built-in fonts. A family without a bold cut shows bold text as regular.
+- **UI Font**: The font of the menus and other screens outside the book. **Default** is the built-in font. The list also shows the font families on the SD card that have the sizes the current **UI Font Size** needs (see below). Characters the chosen font lacks come from the built-in fonts. A family without a bold cut shows bold text as regular.
+- **UI Font Size**: The size of the text on Home, in the file browser, the library lists, Settings, popups, the button hints and the headers.
+  - **Small** (default): 8, 10 and 12 pt, as before.
+  - **Medium**: 10, 12 and 14 pt.
+  - **Large**: 12, 14 and 16 pt.
+
+  Rows, headers and the button hints grow with the text, so fewer rows fit on a screen. The reader's status bar keeps its Small size. With an SD card **UI Font**, Medium needs the family's 8, 10, 12 and 14 pt files and Large its 8, 12, 14 and 16 pt files (the 8 pt is for the status bar); the `Inter` family from the font catalog has them. If the family lacks a size, the device shows a message and uses the built-in font. The built-in font has 8, 10 and 12 pt cuts only, so at Medium and Large it draws 14 and 16 pt by enlarging the 12 pt cut, which looks a little softer than an SD font. A label too wide for its button hint is drawn a little smaller. On the Dashboard Home the stats column gets wider and the cover a little smaller at Large; long labels end in "...". The Classic and RoundedRaff themes and the Cover Grid Home do not resize every element yet. A size changed on the web page takes effect the next time you open a book or restart.
 - **Chinese Fallback Font**: The font that draws Chinese, Japanese and Korean characters the current font lacks, in books and in menus. **Auto** pairs a book with a Noto CJK font in the reading font's style (serif or sans), and uses Noto Sans for menus. The list also shows the CJK font families on the SD card. The list guesses CJK families from their file size. If the chosen family does not load, the reader falls back to Auto; if it loads but has no CJK characters, the reader skips it until you change the setting or add fonts.
 
 - **Sunlight Fading Fix** (off by default): Fixes text fading in direct sunlight on some X4 screens. Not shown on

@@ -20,6 +20,7 @@
 
 #include "CrossPointSettings.h"
 #include "RecentBook.h"
+#include "SdCardFontSystem.h"
 #include "activities/home/EpubProgressUtil.h"
 #include "components/UITheme.h"
 #include "components/icons/cover.h"
@@ -47,6 +48,8 @@ constexpr int STATS_ROW_COUNT = 6;
 constexpr int STATS_ROW_COUNT_X3 = 7;
 constexpr int STATS_VALUE_LABEL_GAP = 1;
 constexpr int BUTTON_CORNER_RADIUS = 6;
+// Each UI Font Size step widens the stats column for its larger labels; the cover gives way.
+constexpr int STATS_COLUMN_GROWTH = 18;
 
 bool isWideScreen(const GfxRenderer& renderer) { return renderer.getScreenWidth() >= 560; }
 
@@ -54,9 +57,14 @@ int contentInset(const GfxRenderer& renderer) { return isWideScreen(renderer) ? 
 
 int pairShift() { return gpio.deviceIsX3() ? PAIR_INWARD_SHIFT_X3 : 0; }
 
+int statsColumnWidth(const GfxRenderer& renderer) {
+  return (isWideScreen(renderer) ? STATS_COLUMN_WIDTH_WIDE : STATS_COLUMN_WIDTH) +
+         STATS_COLUMN_GROWTH * sdFontSystem.uiFontSize();
+}
+
 Rect coverRectForScreen(const GfxRenderer& renderer, const Rect& rect) {
   const int inset = contentInset(renderer);
-  const int statsW = isWideScreen(renderer) ? STATS_COLUMN_WIDTH_WIDE : STATS_COLUMN_WIDTH;
+  const int statsW = statsColumnWidth(renderer);
   const int maxCoverW = renderer.getScreenWidth() - inset * 2 - statsW - COVER_STATS_GAP;
   const int coverW = std::min(DashboardMetrics::coverImageWidth, maxCoverW);
   const int coverH = std::min(DashboardMetrics::coverImageHeight, (coverW * 3) / 2);
@@ -139,7 +147,9 @@ int textWidth(const GfxRenderer& renderer, const int fontId, const char* text,
   if (it == fonts.end()) return renderer.getTextWidth(fontId, text, style);
   int w = 0, h = 0;
   it->second.getTextDimensions(text, &w, &h, style);
-  return w;
+  // A built-in face enlarged for the UI Font Size draws its glyphs at that scale.
+  const uint16_t own = renderer.faceScaleFor(fontId).own;
+  return own == 256 ? w : (w * own + 128) / 256;
 }
 
 void drawRightAlignedText(const GfxRenderer& renderer, const int fontId, const int rightX, const int y,
@@ -213,11 +223,15 @@ int statsBlockTop(const Rect& coverRect, const int index, const int blockH, cons
   return coverRect.y + index * (blockH + remainingH / gapCount) + std::min(index, remainingH % gapCount);
 }
 
-void drawStatsRow(const GfxRenderer& renderer, const int rightX, const int y, const char* value, const char* label,
-                  const bool black) {
+// maxLabelW: the room left of rightX up to the cover. A longer label is cut short instead of
+// running into the cover (at the larger UI Font Sizes).
+void drawStatsRow(const GfxRenderer& renderer, const int rightX, const int maxLabelW, const int y, const char* value,
+                  const char* label, const bool black) {
   drawRightAlignedText(renderer, UI_12_FONT_ID, rightX, y, value, true, black);
+  const std::string visibleLabel = renderer.truncatedText(SMALL_FONT_ID, label, maxLabelW);
   drawRightAlignedText(renderer, SMALL_FONT_ID, rightX,
-                       y + renderer.getLineHeight(UI_12_FONT_ID) + STATS_VALUE_LABEL_GAP, label, false, black);
+                       y + renderer.getLineHeight(UI_12_FONT_ID) + STATS_VALUE_LABEL_GAP, visibleLabel.c_str(), false,
+                       black);
 }
 
 // X4: reading time, time left, progress, pages per minute, sessions, average session. The X3, which
@@ -225,6 +239,7 @@ void drawStatsRow(const GfxRenderer& renderer, const int rightX, const int y, co
 void drawDashboardStats(const GfxRenderer& renderer, const Rect& coverRect, const DashboardStats& dash,
                         const bool black) {
   const int rightX = renderer.getScreenWidth() - contentInset(renderer) - pairShift();
+  const int maxLabelW = rightX - (coverRect.x + coverRect.width) - 4;
   const int blockH = statsBlockHeight(renderer);
   const bool showRtcStats = gpio.deviceIsX3();
   const int rowCount = showRtcStats ? STATS_ROW_COUNT_X3 : STATS_ROW_COUNT;
@@ -244,21 +259,21 @@ void drawDashboardStats(const GfxRenderer& renderer, const Rect& coverRect, cons
   const uint16_t daysReading = hasDaySpan ? readingSpanDaysElapsed(stats.startDate, endDate) : 0;
 
   BookReadingStats::formatDuration(stats.totalReadingSeconds, value, sizeof(value));
-  drawStatsRow(renderer, rightX, rowTop(row++), value, tr(STR_STATS_TIME_LBL), black);
+  drawStatsRow(renderer, rightX, maxLabelW, rowTop(row++), value, tr(STR_STATS_TIME_LBL), black);
 
   if (hasEstimate && !stats.isCompleted) {
     formatCompactDuration(estimatedSeconds, value, sizeof(value));
   } else {
     snprintf(value, sizeof(value), "-");
   }
-  drawStatsRow(renderer, rightX, rowTop(row++), value, tr(STR_TIME_LEFT), black);
+  drawStatsRow(renderer, rightX, maxLabelW, rowTop(row++), value, tr(STR_TIME_LEFT), black);
 
   if (dash.progressPercent >= 0.0f) {
     snprintf(value, sizeof(value), "%d%%", static_cast<int>(dash.progressPercent + 0.5f));
   } else {
     snprintf(value, sizeof(value), "-");
   }
-  drawStatsRow(renderer, rightX, rowTop(row++), value, tr(STR_STATS_PROGRESS_LBL), black);
+  drawStatsRow(renderer, rightX, maxLabelW, rowTop(row++), value, tr(STR_STATS_PROGRESS_LBL), black);
 
   if (showRtcStats) {
     if (hasDaySpan) {
@@ -267,18 +282,18 @@ void drawDashboardStats(const GfxRenderer& renderer, const Rect& coverRect, cons
     } else {
       snprintf(value, sizeof(value), "-");
     }
-    drawStatsRow(renderer, rightX, rowTop(row++), value, tr(STR_STATS_DAILY_AVG_LBL), black);
+    drawStatsRow(renderer, rightX, maxLabelW, rowTop(row++), value, tr(STR_STATS_DAILY_AVG_LBL), black);
   }
 
   snprintf(value, sizeof(value), "%.1f", pagesPerMinute(stats.totalPagesTurned, stats.totalReadingSeconds));
-  drawStatsRow(renderer, rightX, rowTop(row++), value, tr(STR_STATS_PAGES_PER_MIN), black);
+  drawStatsRow(renderer, rightX, maxLabelW, rowTop(row++), value, tr(STR_STATS_PAGES_PER_MIN), black);
 
   if (!showRtcStats) {
     snprintf(value, sizeof(value), "%u", static_cast<unsigned>(stats.sessionCount));
-    drawStatsRow(renderer, rightX, rowTop(row++), value, tr(STR_STATS_SESSIONS_LBL), black);
+    drawStatsRow(renderer, rightX, maxLabelW, rowTop(row++), value, tr(STR_STATS_SESSIONS_LBL), black);
     BookReadingStats::formatDuration(stats.sessionCount > 0 ? stats.totalReadingSeconds / stats.sessionCount : 0, value,
                                      sizeof(value));
-    drawStatsRow(renderer, rightX, rowTop(row), value, tr(STR_STATS_AVG_SESSION_LBL), black);
+    drawStatsRow(renderer, rightX, maxLabelW, rowTop(row), value, tr(STR_STATS_AVG_SESSION_LBL), black);
     return;
   }
 
@@ -291,7 +306,7 @@ void drawDashboardStats(const GfxRenderer& renderer, const Rect& coverRect, cons
   char date[24];
   formatReadingStatsShortDate(stats.startDate, date, sizeof(date));
   snprintf(label, sizeof(label), "%s %s", tr(STR_STATS_STARTED), date);
-  drawStatsRow(renderer, rightX, rowTop(row++), value, label, black);
+  drawStatsRow(renderer, rightX, maxLabelW, rowTop(row++), value, label, black);
 
   ReadingStatsDate finishDate;
   if (stats.isCompleted) {
@@ -302,7 +317,7 @@ void drawDashboardStats(const GfxRenderer& renderer, const Rect& coverRect, cons
     finishDate = finish.date;
   }
   formatReadingStatsShortDate(finishDate, date, sizeof(date));
-  drawStatsRow(renderer, rightX, rowTop(row), date,
+  drawStatsRow(renderer, rightX, maxLabelW, rowTop(row), date,
                stats.isCompleted ? tr(STR_STATS_FINISHED_DATE) : tr(STR_STATS_EST_FINISH_DATE), black);
 }
 
@@ -337,12 +352,24 @@ void drawIconLabel(const GfxRenderer& renderer, const uint8_t* icon, const int x
                     visibleLabel.c_str(), black);
 }
 
+int footerCenterY(const GfxRenderer& renderer, const Rect& coverRect) {
+  const int hintsH = UITheme::getInstance().getMetrics().buttonHintsHeight;
+  const int footerY = renderer.getScreenHeight() - std::max(hintsH, 40) - FOOTER_BOTTOM_GAP;
+  return std::max(coverRect.y + coverRect.height + 120, footerY);
+}
+
+// Top of the footer stats: the book's title and chapter stop above it.
+int footerTop(const GfxRenderer& renderer, const Rect& coverRect) {
+  const int footerH = renderer.getLineHeight(UI_12_FONT_ID) + STATS_VALUE_LABEL_GAP +
+                      std::max(renderer.getLineHeight(UI_10_FONT_ID), FOOTER_ICON_SIZE);
+  return footerCenterY(renderer, coverRect) - footerH / 2;
+}
+
 // X4: total time and books read. X3 (which keeps time): streak and reader type, as in CrossInk.
 void drawFooterStats(const GfxRenderer& renderer, const Rect& coverRect, const GlobalReadingStats& stats,
                      const bool black) {
   const int inset = contentInset(renderer);
-  const int footerY = renderer.getScreenHeight() - DashboardMetrics::values.buttonHintsHeight - FOOTER_BOTTOM_GAP;
-  const int centerY = std::max(coverRect.y + coverRect.height + 120, footerY);
+  const int centerY = footerCenterY(renderer, coverRect);
   const int halfW = renderer.getScreenWidth() / 2;
 
   if (!gpio.deviceIsX3()) {
@@ -394,7 +421,11 @@ void drawBookText(const GfxRenderer& renderer, const Rect& coverRect, const Rece
   const char* subtitle = chapterTitle.empty() ? book.author.c_str() : chapterTitle.c_str();
   if (subtitle[0] == '\0') return;
   textY += TITLE_CHAPTER_GAP;
-  for (const auto& line : renderer.wrappedText(UI_12_FONT_ID, subtitle, textW, BOOK_CHAPTER_MAX_LINES)) {
+  // At the larger UI Font Sizes two title and two chapter lines can reach the footer: drop lines.
+  const int fitLines = (footerTop(renderer, coverRect) - textY) / std::max(1, lineH);
+  const int chapterLines = std::min(BOOK_CHAPTER_MAX_LINES, fitLines);
+  if (chapterLines <= 0) return;
+  for (const auto& line : renderer.wrappedText(UI_12_FONT_ID, subtitle, textW, chapterLines)) {
     renderer.drawText(UI_12_FONT_ID, coverRect.x, textY, line.c_str(), black);
     textY += lineH;
   }
@@ -453,7 +484,8 @@ void DashboardTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, co
   const int pageHeight = renderer.getScreenHeight();
   constexpr int buttonWidth = 80;
   constexpr int smallButtonHeight = 15;
-  constexpr int buttonHeight = DashboardMetrics::values.buttonHintsHeight;
+  // Taller above the Small UI Font Size (UITheme::getMetrics()).
+  const int buttonHeight = std::max(UITheme::getInstance().getMetrics().buttonHintsHeight, 40);
   constexpr int textYOffset = 7;
   static constexpr int X4_POSITIONS[] = {58, 146, 254, 342};
   static constexpr int X3_POSITIONS[] = {65, 157, 291, 383};
@@ -466,9 +498,17 @@ void DashboardTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, co
     renderer.fillRoundedRect(positions[i], pageHeight - h, buttonWidth, h, BUTTON_CORNER_RADIUS, Color::White);
     renderer.drawRoundedRect(positions[i], pageHeight - h, buttonWidth, h, 1, BUTTON_CORNER_RADIUS, true, true, false,
                              false, true);
-    if (hasLabel) {
-      const int textX = positions[i] + (buttonWidth - 1 - textWidth(renderer, SMALL_FONT_ID, labels[i])) / 2;
+    if (!hasLabel) continue;
+    const int labelW = textWidth(renderer, SMALL_FONT_ID, labels[i]);
+    // At Small every label keeps CrossInk's placement, even one wider than its tab.
+    if (sdFontSystem.uiFontSize() == 0 || labelW <= buttonWidth - 8) {
+      const int textX = positions[i] + (buttonWidth - 1 - labelW) / 2;
       renderer.drawText(SMALL_FONT_ID, textX, pageHeight - buttonHeight + textYOffset, labels[i]);
+    } else if (!drawShrunkLabel(renderer, SMALL_FONT_ID, labels[i], positions[i], buttonWidth,
+                                pageHeight - buttonHeight + textYOffset, buttonWidth - 8)) {
+      // Too wide even shrunk: wrap it inside the tab.
+      drawHintLabel(renderer, SMALL_FONT_ID, labels[i], positions[i], buttonWidth, pageHeight - buttonHeight,
+                    buttonHeight);
     }
   }
   renderer.setOrientation(origOrientation);
@@ -491,10 +531,10 @@ namespace {
 // Text outside ASCII keeps the renderer's measure, since its glyphs may come from the fallback.
 int statusTextWidth(const GfxRenderer& renderer, const char* text) {
   for (const char* p = text; *p != '\0'; ++p) {
-    if (static_cast<unsigned char>(*p) >= 0x80) return renderer.getTextWidth(SMALL_FONT_ID, text);
+    if (static_cast<unsigned char>(*p) >= 0x80) return renderer.getTextWidth(UITheme::statusBarFontId(), text);
   }
-  const auto it = renderer.getFontMap().find(SMALL_FONT_ID);
-  if (it == renderer.getFontMap().end()) return renderer.getTextWidth(SMALL_FONT_ID, text);
+  const auto it = renderer.getFontMap().find(UITheme::statusBarFontId());
+  if (it == renderer.getFontMap().end()) return renderer.getTextWidth(UITheme::statusBarFontId(), text);
   int width = 0;
   int height = 0;
   it->second.getTextDimensions(text, &width, &height);
@@ -524,6 +564,7 @@ void DashboardTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgre
                                    const bool /*pageCountEstimated*/, const int timeLeftSeconds,
                                    const int stableCurrentPage, const int stablePageCount) const {
   const auto& metrics = UITheme::getInstance().getMetrics();
+  const int statusFont = UITheme::statusBarFontId();
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
   renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
                                    &orientedMarginLeft);
@@ -547,9 +588,8 @@ void DashboardTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgre
                          bookProgress, currentPage, pageCount, showStable ? stableCurrentPage : 0,
                          showStable ? stablePageCount : 0);
     rightClusterWidth = statusTextWidth(renderer, progressStr);
-    renderer.drawText(SMALL_FONT_ID,
-                      screenWidth - metrics.statusBarHorizontalMargin - sideMarginRight - rightClusterWidth, textY,
-                      progressStr);
+    renderer.drawText(statusFont, screenWidth - metrics.statusBarHorizontalMargin - sideMarginRight - rightClusterWidth,
+                      textY, progressStr);
   }
 
   if (sb.showsProgressBar()) {
@@ -586,7 +626,7 @@ void DashboardTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgre
     if (sb.showBatteryPercent) {
       char batteryPercent[8];
       snprintf(batteryPercent, sizeof(batteryPercent), "%u%%", static_cast<unsigned>(percentage));
-      renderer.drawText(SMALL_FONT_ID, batteryX + batteryPercentSpacing + metrics.batteryWidth, textY, batteryPercent);
+      renderer.drawText(statusFont, batteryX + batteryPercentSpacing + metrics.batteryWidth, textY, batteryPercent);
       batteryWidth += batteryPercentSpacing + statusTextWidth(renderer, batteryPercent);
     }
     const int iconY = textY + 6;
@@ -604,7 +644,7 @@ void DashboardTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgre
       snprintf(timeLeft, sizeof(timeLeft), "%s", tr(STR_TIME_LEFT_CALCULATING));
     }
     const int gap = leftClusterWidth > 0 ? statusItemGap : 0;
-    renderer.drawText(SMALL_FONT_ID, leftClusterX + leftClusterWidth + gap, textY, timeLeft);
+    renderer.drawText(statusFont, leftClusterX + leftClusterWidth + gap, textY, timeLeft);
     leftClusterWidth += gap + statusTextWidth(renderer, timeLeft);
   }
 
@@ -615,12 +655,12 @@ void DashboardTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgre
       const int clockWidth = statusTextWidth(renderer, timeBuf);
       if (sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT) {
         const int gap = leftClusterWidth > 0 ? statusItemGap : 0;
-        renderer.drawText(SMALL_FONT_ID, leftClusterX + leftClusterWidth + gap, textY, timeBuf);
+        renderer.drawText(statusFont, leftClusterX + leftClusterWidth + gap, textY, timeBuf);
         leftClusterWidth += gap + clockWidth;
       } else {
         const int gap = rightClusterWidth > 0 ? statusItemGap : 0;
         renderer.drawText(
-            SMALL_FONT_ID,
+            statusFont,
             screenWidth - metrics.statusBarHorizontalMargin - sideMarginRight - rightClusterWidth - gap - clockWidth,
             textY, timeBuf);
         rightClusterWidth += gap + clockWidth;
@@ -643,10 +683,10 @@ void DashboardTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgre
       titleMarginLeftAdjusted = titleMarginLeft;
     }
     if (titleWidth > availableTitleSpace) {
-      title = renderer.truncatedText(SMALL_FONT_ID, title.c_str(), availableTitleSpace);
+      title = renderer.truncatedText(statusFont, title.c_str(), availableTitleSpace);
       titleWidth = statusTextWidth(renderer, title.c_str());
     }
-    renderer.drawText(SMALL_FONT_ID,
+    renderer.drawText(statusFont,
                       titleMarginLeftAdjusted + metrics.statusBarHorizontalMargin + orientedMarginLeft +
                           (availableTitleSpace - titleWidth) / 2,
                       textY, title.c_str());

@@ -406,6 +406,10 @@ inline const std::vector<SettingInfo>& settingsBaseList() {
                             "refreshFrequency", StrId::STR_CAT_DISPLAY),
           SettingInfo::Enum(StrId::STR_UI_THEME, &CrossPointSettings::uiTheme, homeThemeValues(), "uiTheme",
                             StrId::STR_CAT_DISPLAY),
+          // Settings > Display lists UI Font above this row (SettingsActivity::rebuildSettings).
+          SettingInfo::Enum(StrId::STR_UI_FONT_SIZE, &CrossPointSettings::uiFontSize,
+                            {StrId::STR_SMALL, StrId::STR_MEDIUM, StrId::STR_LARGE}, "uiFontSize",
+                            StrId::STR_CAT_DISPLAY),
           SettingInfo::Toggle(StrId::STR_SUNLIGHT_FADING_FIX, &CrossPointSettings::fadingFix, "fadingFix",
                               StrId::STR_CAT_DISPLAY),
 #if FREEINK_CAP_FRONTLIGHT

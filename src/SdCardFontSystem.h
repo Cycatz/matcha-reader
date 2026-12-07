@@ -36,17 +36,23 @@ class SdCardFontSystem {
   /// small/ui10/ui12 are the built-in UI fonts, which a UI font from the card replaces.
   void begin(GfxRenderer& renderer, const EpdFontFamily& small, const EpdFontFamily& ui10, const EpdFontFamily& ui12);
 
-  /// True when the family can be the UI font: a .cpfont family with the 8, 10 and 12 pt cuts.
+  /// UI fonts the system binds: three roles, plus the reader status bar's own above Small.
+  static constexpr size_t MAX_UI_FONT_SLOTS = 4;
+  /// True when the family can be the UI font at this UI Font Size: a .cpfont family with the cuts
+  /// it draws (8, 10 and 12 pt at Small, 10, 12, 14 and 8 pt at Medium, 12, 14, 16 and 8 at Large).
   // Families the Chinese Fallback Font picker lists: a Noto CJK cut, or a .cpfont family whose
   // smallest file is at least 1 MB. That size test is a heuristic (a Latin cut is a few hundred
   // KB, a CJK one several MB); a family that turns out to lack CJK is skipped when it loads.
   // Opens one file per family on the first call after each font scan, then answers from memory.
   const std::vector<std::string>& cjkFamilyNames();
-  static bool supportsUiFont(const SdCardFontFamilyInfo& family);
+  static bool supportsUiFont(const SdCardFontFamilyInfo& family, uint8_t uiFontSize);
   /// Bind the UI fonts to an installed family, or to the built-ins (empty name). A family's
   /// missing glyphs come from the built-in UI font of the same size. Returns false on failure,
   /// with the built-ins restored. The caller holds RenderLock after startup.
   bool applyUiFont(GfxRenderer& renderer, const char* name);
+  /// The UI Font Size the UI fonts are bound at (CrossPointSettings::UI_FONT_SIZE). Layout follows
+  /// this rather than the setting, which the web page can change before the fonts are rebound.
+  uint8_t uiFontSize() const { return uiFontSize_; }
   /// Family the UI fonts are bound to, or "" for the built-ins.
   const char* activeUiFontName() const { return activeUiFontName_; }
 
@@ -270,17 +276,20 @@ class SdCardFontSystem {
   void lendCompanionToUiFonts(GfxRenderer& renderer, int sdFontId, uint8_t pointSize);
 
   // --- UI font from the card (Settings > Display > UI Font) ---
-  // While true, the three UI font ids point at uiCpfonts_'s tables, which stay resident beside the
+  // While true, the UI font ids point at uiCpfonts_'s tables, which stay resident beside the
   // reader font until releaseAllResidentFonts() or applyUiFont(""). loadUiCpfonts() only keeps
   // them when at least 50 KB of heap and a 24 KB block are left; otherwise the built-ins return.
   bool customUiFont() const { return activeUiFontName_[0] != '\0'; }
   bool loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRenderer& renderer);
   void restoreBuiltinUiFonts(GfxRenderer& renderer);
-  // The UI font's three cuts, each under its built-in's font id.
+  // The UI font's cuts, each under the font id it draws.
   SdCardFontManager uiCpfonts_;
   const EpdFontFamily* builtinUiFonts_[3] = {};
   char activeUiFontName_[32] = "";
   char failedUiFontName_[32] = "";  // last name applyUiFont() could not load
+  uint8_t uiFontSize_ = 0;          // UI Font Size the UI font ids are bound at
+  // The size a companion is loaded at when only the UI needs it.
+  uint8_t uiFallbackPointSize() const;
 
   SdCardFontManager fallbackManager_;
   // The other Chinese script's cut, loaded for a dictionary session (see loadLookupVariant).
@@ -361,7 +370,7 @@ class SdCardFontSystem {
     uint16_t scale = 256;
     uint16_t nonCjkScale = 256;
   };
-  UiMapping lookupUiPrevious_[3];
+  UiMapping lookupUiPrevious_[MAX_UI_FONT_SLOTS];
   std::atomic<bool> registryDirty_{false};
   static bool looksCjk(const SdCardFontFamilyInfo& family);
   std::vector<std::string> cjkFamilyNames_;

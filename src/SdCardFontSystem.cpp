@@ -92,23 +92,65 @@ void snapFontPointSizeTo(const uint8_t availablePointSize) {
   SETTINGS.saveToFile();
 }
 
-// Built-in UI fonts and their physical point sizes (at 150 DPI, matching the
-// SD-font converter). Each is paired with a same-size SD fallback so UI text
-// in scripts the built-ins lack (CJK, Greek, Cyrillic, ...) matches the
-// surrounding Latin. See SdCardFontSystem::setupUiFallbacks.
+// The UI font ids and their physical point sizes (at 150 DPI, matching the SD-font converter) at
+// the current UI Font Size. Each is paired with a same-size SD fallback so UI text in scripts the
+// built-ins lack (CJK, Greek, Cyrillic, ...) matches the surrounding Latin. See
+// SdCardFontSystem::setupUiFallbacks.
 struct UiFontSize {
   int fontId;
   uint8_t pointSize;
 };
-constexpr UiFontSize kUiFontSizes[] = {
-    {SMALL_FONT_ID, 8},
-    {UI_10_FONT_ID, 10},
-    {UI_12_FONT_ID, 12},
+constexpr int kUiFontIds[] = {SMALL_FONT_ID, UI_10_FONT_ID, UI_12_FONT_ID};
+constexpr uint8_t kBuiltinUiPointSizes[] = {8, 10, 12};  // builtinUiFonts_[i]
+constexpr uint8_t kUiSizeStep = 2;                       // pt added per UI Font Size step
+constexpr uint8_t kStatusBarPointSize = 8;
+
+// Above Small one more font: the reader status bar keeps its 8 pt text in STATUS_BAR_FONT_ID.
+struct UiFontSlots {
+  UiFontSize slots[4];
+  size_t count;
+  const UiFontSize* begin() const { return slots; }
+  const UiFontSize* end() const { return slots + count; }
 };
-// The size a companion is loaded at when only the UI needs it: the largest UI size, and the
-// smallest the CJK cuts ship.
-constexpr uint8_t UI_FALLBACK_POINT_SIZE = 12;
-static_assert(std::size(kUiFontSizes) == 3, "SdCardFontSystem::lookupUiPrevious_ holds one entry per UI font");
+static_assert(std::size(UiFontSlots{}.slots) == SdCardFontSystem::MAX_UI_FONT_SLOTS,
+              "SdCardFontSystem::lookupUiPrevious_ holds one entry per UI font");
+
+UiFontSlots uiFontSlots(const uint8_t level) {
+  UiFontSlots out{};
+  for (size_t i = 0; i < std::size(kUiFontIds); ++i) {
+    out.slots[i] = {kUiFontIds[i], static_cast<uint8_t>(kBuiltinUiPointSizes[i] + kUiSizeStep * level)};
+  }
+  out.count = std::size(kUiFontIds);
+  if (level != 0) out.slots[out.count++] = {STATUS_BAR_FONT_ID, kStatusBarPointSize};
+  return out;
+}
+
+// The built-in UI font a size is drawn from: the cut of that size, or the 12 pt one enlarged.
+size_t builtinUiIndexFor(const uint8_t pointSize) {
+  for (size_t i = 0; i < std::size(kBuiltinUiPointSizes); ++i) {
+    if (kBuiltinUiPointSizes[i] >= pointSize) return i;
+  }
+  return std::size(kBuiltinUiPointSizes) - 1;
+}
+
+// How a UI font id draws its own glyphs (own) and those it borrows from its built-in fallback
+// (borrowed), both 8.8 fixed point. UI_12_FONT_ID at 12 pt stays an identity, as it was before UI
+// Font Size existed; every other UI font sizes what it borrows (FaceScale::sizeFallbacks).
+void setUiFaceScale(GfxRenderer& renderer, const int fontId, const uint8_t pointSize, const uint16_t own,
+                    const uint16_t borrowed) {
+  if (fontId == UI_12_FONT_ID && pointSize == 12 && own == 256 && borrowed == 256) {
+    renderer.setFaceScale(fontId, 256, 256);
+  } else {
+    renderer.setFaceScale(fontId, own, borrowed, /*sizeFallbacks=*/true);
+  }
+}
+
+uint16_t ratio256(const uint8_t num, const uint8_t den) { return static_cast<uint16_t>(num * 256u / den); }
+
+uint8_t savedUiFontSize() {
+  return SETTINGS.uiFontSize < CrossPointSettings::UI_FONT_SIZE_COUNT ? SETTINGS.uiFontSize
+                                                                      : CrossPointSettings::UI_FONT_SMALL;
+}
 
 }  // namespace
 
@@ -131,6 +173,9 @@ void SdCardFontSystem::begin(GfxRenderer& renderer, const EpdFontFamily& small, 
 
   // Load whatever the saved selection resolves to. Shared with ensureLoaded() so a selection
   // written by an older build is migrated, and a coverage variant stands in, at boot too.
+  // The UI font ids take the saved UI Font Size first: the reader font's UI fallbacks attach to them.
+  uiFontSize_ = savedUiFontSize();
+  if (uiFontSize_ != 0) restoreBuiltinUiFonts(renderer);
   ensureSelectedLoaded(renderer);
 
   ensureCjkFallback(renderer, SETTINGS.fontPointSize);
@@ -147,9 +192,11 @@ void SdCardFontSystem::ensureLoaded(GfxRenderer& renderer) {
   ensureCjkFallback(renderer, SETTINGS.fontPointSize);
   updateGlobalFallback(renderer);
   // releaseAllResidentFonts() puts the built-in UI fonts back; bring the saved UI font back with
-  // the rest. A family that failed to load is not retried until the setting changes.
-  if (SETTINGS.uiFontFamilyName[0] != '\0' && strcmp(SETTINGS.uiFontFamilyName, activeUiFontName_) != 0 &&
-      strcmp(SETTINGS.uiFontFamilyName, failedUiFontName_) != 0) {
+  // the rest. A family that failed to load is not retried until the setting changes. A UI Font
+  // Size changed on the web page is bound here too.
+  if (savedUiFontSize() != uiFontSize_ ||
+      (SETTINGS.uiFontFamilyName[0] != '\0' && strcmp(SETTINGS.uiFontFamilyName, activeUiFontName_) != 0 &&
+       strcmp(SETTINGS.uiFontFamilyName, failedUiFontName_) != 0)) {
     applyUiFont(renderer, SETTINGS.uiFontFamilyName);
   }
 }
@@ -186,22 +233,33 @@ bool SdCardFontSystem::looksCjk(const SdCardFontFamilyInfo& family) {
   return len >= 1024 * 1024;
 }
 
-bool SdCardFontSystem::supportsUiFont(const SdCardFontFamilyInfo& family) {
+bool SdCardFontSystem::supportsUiFont(const SdCardFontFamilyInfo& family, const uint8_t uiFontSize) {
   if (family.vector) return false;
-  return std::all_of(std::begin(kUiFontSizes), std::end(kUiFontSizes),
-                     [&](const UiFontSize& ui) { return family.hasSize(ui.pointSize); });
+  const UiFontSlots slots = uiFontSlots(uiFontSize);
+  return std::all_of(slots.begin(), slots.end(), [&](const UiFontSize& ui) { return family.hasSize(ui.pointSize); });
+}
+
+uint8_t SdCardFontSystem::uiFallbackPointSize() const {
+  // The largest UI size, so a list row's hanzi are scaled down rather than up. 12 pt is also the
+  // smallest the CJK cuts ship.
+  return static_cast<uint8_t>(kBuiltinUiPointSizes[2] + kUiSizeStep * uiFontSize_);
 }
 
 bool SdCardFontSystem::loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRenderer& renderer) {
-  // Three resident tables beside the reader font; keep room for a page build. The largest free
-  // block matters as much as the total: the tables can split the heap so that a chapter's page
-  // buffers or a TLS session no longer find one block. 24 KB is an estimate, not a measurement.
+  // Three resident tables beside the reader font (four above Small, with the status bar's 8 pt);
+  // keep room for a page build. The largest free block matters as much as the total: the tables
+  // can split the heap so that a chapter's page buffers or a TLS session no longer find one block.
+  // 24 KB is an estimate, not a measurement.
   static constexpr uint32_t kMinFreeHeap = 50 * 1024;
   static constexpr uint32_t kMinMaxAlloc = 24 * 1024;
-  for (size_t i = 0; i < std::size(kUiFontSizes); ++i) {
-    const auto& ui = kUiFontSizes[i];
+  for (const auto& ui : uiFontSlots(uiFontSize_)) {
+    const size_t builtin = builtinUiIndexFor(ui.pointSize);
     renderer.removeFont(ui.fontId);
-    if (!uiCpfonts_.loadFamilyVariant(family, renderer, ui.pointSize, ui.fontId, builtinUiFonts_[i])) return false;
+    if (!uiCpfonts_.loadFamilyVariant(family, renderer, ui.pointSize, ui.fontId, builtinUiFonts_[builtin])) {
+      return false;
+    }
+    // What the cut lacks comes from the built-in of its size, or the 12 pt one enlarged to it.
+    setUiFaceScale(renderer, ui.fontId, ui.pointSize, 256, ratio256(ui.pointSize, kBuiltinUiPointSizes[builtin]));
     const uint32_t freeHeap = ESP.getFreeHeap();
     const uint32_t maxAlloc = ESP.getMaxAllocHeap();
     if (freeHeap < kMinFreeHeap || maxAlloc < kMinMaxAlloc) {
@@ -214,44 +272,68 @@ bool SdCardFontSystem::loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRend
 }
 
 void SdCardFontSystem::restoreBuiltinUiFonts(GfxRenderer& renderer) {
-  for (size_t i = 0; i < std::size(kUiFontSizes); ++i) {
-    renderer.removeFont(kUiFontSizes[i].fontId);
-    renderer.insertFont(kUiFontSizes[i].fontId, *builtinUiFonts_[i]);
+  // At Small the status bar draws with SMALL_FONT_ID, and its own id is left unbound.
+  renderer.removeFont(STATUS_BAR_FONT_ID);
+  renderer.clearFallbackFont(STATUS_BAR_FONT_ID);
+  renderer.setFaceScale(STATUS_BAR_FONT_ID, 256, 256);
+  for (const auto& ui : uiFontSlots(uiFontSize_)) {
+    // Built in are 8, 10 and 12 pt; 14 and 16 pt are the 12 pt cut enlarged, which costs no flash.
+    const size_t builtin = builtinUiIndexFor(ui.pointSize);
+    const uint16_t scale = ratio256(ui.pointSize, kBuiltinUiPointSizes[builtin]);
+    renderer.removeFont(ui.fontId);
+    renderer.insertFont(ui.fontId, *builtinUiFonts_[builtin]);
+    setUiFaceScale(renderer, ui.fontId, ui.pointSize, scale, scale);
   }
 }
 
 bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want) {
   if (builtinUiFonts_[0] == nullptr) return false;  // before begin()
   uiCpfonts_.unloadFonts(renderer);
+  const uint8_t previousSize = uiFontSize_;
+  uiFontSize_ = savedUiFontSize();
   activeUiFontName_[0] = '\0';
   failedUiFontName_[0] = '\0';
+  bool applied = false;
   if (*want) {
     const auto* family = registry_.findFamily(want);
-    if (family && supportsUiFont(*family)) {
+    if (family && supportsUiFont(*family, uiFontSize_)) {
       // A UI family takes what it lacks from the built-in UI fonts only. Drop the reader font's UI
       // sizes and the companion's mapping: they would send UI strings elsewhere, and the reader
       // sizes point at the built-in entries replaced here.
-      for (const auto& ui : kUiFontSizes) renderer.clearFallbackFont(ui.fontId);
+      restoreBuiltinUiFonts(renderer);
+      for (const auto& ui : uiFontSlots(uiFontSize_)) renderer.clearFallbackFont(ui.fontId);
       manager_.unloadExtras(renderer);
       if (loadUiCpfonts(*family, renderer)) {
         snprintf(activeUiFontName_, sizeof(activeUiFontName_), "%s", want);
-        LOG_DBG("SDFS", "UI font: %s", want);
-        return true;
+        LOG_DBG("SDFS", "UI font: %s at size %u", want, uiFontSize_);
+        applied = true;
+      } else {
+        uiCpfonts_.unloadFonts(renderer);
       }
-      uiCpfonts_.unloadFonts(renderer);
     }
-    LOG_ERR("SDFS", "UI font '%s' missing or failed to load; using built-in", want);
-    snprintf(failedUiFontName_, sizeof(failedUiFontName_), "%s", want);
+    if (!applied) {
+      LOG_ERR("SDFS", "UI font '%s' missing, lacks a size or failed to load; using built-in", want);
+      snprintf(failedUiFontName_, sizeof(failedUiFontName_), "%s", want);
+    }
   }
-  restoreBuiltinUiFonts(renderer);
-  setupUiFallbacks(renderer);
-  // A companion the UI was lent before stays loaded; lend it again to the restored fonts.
-  const std::string& selected = manager_.currentFamilyName();
-  if (const int companion = companionFontId();
-      companion != 0 && (selected.empty() || !loadedFamilyCovers(manager_, selected, cjkProbe()))) {
-    lendCompanionToUiFonts(renderer, companion, fallbackManager_.currentPointSize());
+  if (!applied) {
+    restoreBuiltinUiFonts(renderer);
+    setupUiFallbacks(renderer);
   }
-  return *want == '\0';
+  // A companion loaded for the UI alone sits at the largest UI size: reload it at the new one.
+  if (uiFontSize_ != previousSize && cjkScript_ == CjkScript::None && !fallbackManager_.currentFamilyName().empty()) {
+    ensureCjkFallback(renderer, SETTINGS.fontPointSize);
+    updateGlobalFallback(renderer);
+  }
+  if (!applied) {
+    // A companion the UI was lent before stays loaded; lend it again to the restored fonts.
+    const std::string& selected = manager_.currentFamilyName();
+    if (const int companion = companionFontId();
+        companion != 0 && (selected.empty() || !loadedFamilyCovers(manager_, selected, cjkProbe()))) {
+      lendCompanionToUiFonts(renderer, companion, fallbackManager_.currentPointSize());
+    }
+  }
+  return applied || *want == '\0';
 }
 
 void SdCardFontSystem::ensureSelectedLoaded(GfxRenderer& renderer) {
@@ -472,7 +554,7 @@ void SdCardFontSystem::setupUiFallbacks(GfxRenderer& renderer) {
 void SdCardFontSystem::registerUiSizes(SdCardFontManager& mgr, const SdCardFontFamilyInfo& family,
                                        GfxRenderer& renderer) {
   if (customUiFont()) return;
-  for (const auto& ui : kUiFontSizes) {
+  for (const auto& ui : uiFontSlots(uiFontSize_)) {
     const int sdFontId = mgr.loadFamilyExtraSize(family, renderer, ui.pointSize);
     if (sdFontId != 0) {
       renderer.setFallbackFont(ui.fontId, sdFontId);
@@ -502,7 +584,7 @@ void SdCardFontSystem::lendCompanionToUiFonts(GfxRenderer& renderer, const int s
   // So every UI font is sent to the resident font, scaled to its own size: no second table in
   // RAM, and one size across the string.
   if (sdFontId == 0 || pointSize == 0) return;
-  for (const auto& ui : kUiFontSizes) {
+  for (const auto& ui : uiFontSlots(uiFontSize_)) {
     const auto scale = static_cast<uint16_t>(ui.pointSize * 256u / pointSize);
     renderer.setFallbackFont(ui.fontId, sdFontId, scale, scale);
   }
@@ -519,8 +601,9 @@ void SdCardFontSystem::rememberLookupMapping(const int primaryFontId, const int 
 void SdCardFontSystem::lendUiFontsForLookup(GfxRenderer& renderer, const int sdFontId, const uint8_t pointSize,
                                             const uint8_t latinPointSize) {
   if (lookupUiLent_) return;
-  for (size_t i = 0; i < std::size(kUiFontSizes); i++) {
-    const auto& ui = kUiFontSizes[i];
+  const UiFontSlots slots = uiFontSlots(uiFontSize_);
+  for (size_t i = 0; i < slots.count; i++) {
+    const auto& ui = slots.slots[i];
     const auto previous = renderer.fallbackScaleFor(ui.fontId);
     lookupUiPrevious_[i] = {renderer.fallbackFontFor(ui.fontId), previous.cjk, previous.nonCjk};
     renderer.setFallbackFont(ui.fontId, sdFontId, static_cast<uint16_t>(ui.pointSize * 256u / pointSize),
@@ -678,12 +761,13 @@ void SdCardFontSystem::releaseWordLookupFallback(GfxRenderer& renderer) {
 #endif
   lookupVariantTried_ = false;
   if (lookupUiLent_) {
-    for (size_t i = 0; i < std::size(kUiFontSizes); i++) {
+    const UiFontSlots slots = uiFontSlots(uiFontSize_);
+    for (size_t i = 0; i < slots.count; i++) {
       if (lookupUiPrevious_[i].fontId != 0) {
-        renderer.setFallbackFont(kUiFontSizes[i].fontId, lookupUiPrevious_[i].fontId, lookupUiPrevious_[i].scale,
+        renderer.setFallbackFont(slots.slots[i].fontId, lookupUiPrevious_[i].fontId, lookupUiPrevious_[i].scale,
                                  lookupUiPrevious_[i].nonCjkScale);
       } else {
-        renderer.clearFallbackFont(kUiFontSizes[i].fontId);
+        renderer.clearFallbackFont(slots.slots[i].fontId);
       }
     }
     lookupUiLent_ = false;
@@ -1058,7 +1142,7 @@ void SdCardFontSystem::ensureCjkFallback(GfxRenderer& renderer, const uint8_t po
   // family at the UI size instead of the reader's. That is the one size registerUiSizes() wants
   // anyway, and it keeps a 16pt interval table out of a screen that also holds cover thumbnails.
   // The next book open asks again at the reader size and the family reloads at it.
-  const uint8_t loadPt = cjkScript_ != CjkScript::None ? pointSize : UI_FALLBACK_POINT_SIZE;
+  const uint8_t loadPt = cjkScript_ != CjkScript::None ? pointSize : uiFallbackPointSize();
   for (const auto* fam : candidates) {
     // Which size the companion will actually be asked for: findNearestSize() may land below the
     // point size the picker offered, which is the difference between a size change taking effect
@@ -1439,7 +1523,7 @@ void SdCardFontSystem::setupTtfUiFallbacks(GfxRenderer& renderer) {
   // internal DRAM, and the build must win: below this floor, skip the
   // fallback (built-in bitmap UI fonts keep covering Latin UI text).
   static constexpr size_t kUiFallbackMinInternalHeap = 160 * 1024;
-  for (const auto& ui : kUiFontSizes) {
+  for (const auto& ui : uiFontSlots(uiFontSize_)) {
     if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) == 0) {
       const size_t internalFree = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
       if (internalFree < kUiFallbackMinInternalHeap) {

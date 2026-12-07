@@ -18,6 +18,7 @@
 
 #include "I18n.h"
 #include "RecentBooksStore.h"
+#include "SdCardFontSystem.h"
 #include "clippings/SelectionGeometry.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UIScale.h"
@@ -189,6 +190,24 @@ void BaseTheme::drawProgressBar(const GfxRenderer& renderer, Rect rect, const si
 }
 
 // Centre hint labels by text height, wrapping to at most two lines.
+namespace {
+constexpr uint16_t kMinHintLabelScale = 192;  // 75 %
+}  // namespace
+
+bool BaseTheme::drawShrunkLabel(const GfxRenderer& renderer, const int fontId, const char* label, const int x,
+                                const int boxWidth, const int y, const int maxWidth) {
+  if (sdFontSystem.uiFontSize() == 0) return false;
+  const int textWidth = renderer.getTextWidth(fontId, label);
+  if (textWidth <= 0) return false;
+  const auto scale = static_cast<uint16_t>(std::min(256, maxWidth * 256 / textWidth));
+  if (scale < kMinHintLabelScale) return false;
+  const int ascender = renderer.getFontAscenderSize(fontId);
+  const int scaledWidth = renderer.getTextWidthScaled(fontId, label, scale);
+  renderer.drawTextScaled(fontId, x + (boxWidth - 1 - scaledWidth) / 2, y + ascender - ascender * scale / 256, label,
+                          scale);
+  return true;
+}
+
 void BaseTheme::drawHintLabel(const GfxRenderer& renderer, const int fontId, const char* label, const int x,
                               const int boxWidth, const int boxTop, const int boxHeight) {
   constexpr int textPadding = 4;  // keeps a wrapped label off the button's border
@@ -199,6 +218,12 @@ void BaseTheme::drawHintLabel(const GfxRenderer& renderer, const int fontId, con
   if (textWidth <= maxTextWidth) {
     const int textY = boxTop + std::max(1, (boxHeight - textHeight) / 2);
     renderer.drawText(fontId, x + (boxWidth - 1 - textWidth) / 2, textY, label);
+    return;
+  }
+  // A label a little too wide ("Settings" at a large UI Font Size) reads better a little smaller on
+  // one line than split over two.
+  if (drawShrunkLabel(renderer, fontId, label, x, boxWidth, boxTop + std::max(1, (boxHeight - textHeight) / 2),
+                      maxTextWidth)) {
     return;
   }
 
@@ -228,8 +253,9 @@ void BaseTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
 
   const int pageHeight = renderer.getScreenHeight();
   constexpr int buttonWidth = 106;
-  constexpr int buttonHeight = BaseMetrics::values.buttonHintsHeight;
-  constexpr int buttonY = BaseMetrics::values.buttonHintsHeight;  // Distance from bottom
+  // Taller above the Small UI Font Size (UITheme::getMetrics()).
+  const int buttonHeight = std::max(UITheme::getInstance().getMetrics().buttonHintsHeight, 40);
+  const int buttonY = buttonHeight;  // Distance from bottom
   // Keyed to the portrait panel width: the 528-wide X3 gets more spacing than
   // the 480-wide boards (X4, X4 Pro, and the other 800x480 panels).
   constexpr int narrowButtonPositions[] = {25, 130, 245, 350};
@@ -324,7 +350,7 @@ void BaseTheme::drawSideButtonHints(const GfxRenderer& renderer, const char* top
 
 int BaseTheme::getListRowStep(bool hasSubtitle) const {
   int rowHeight = (hasSubtitle) ? BaseMetrics::values.listWithSubtitleRowHeight : BaseMetrics::values.listRowHeight;
-  return rowHeight;
+  return rowHeight + UITheme::uiLineGrowth() * (hasSubtitle ? 2 : 1);
 }
 
 int BaseTheme::getListPageItems(int contentHeight, bool hasSubtitle) const {
@@ -983,18 +1009,19 @@ void BaseTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
                                const std::function<std::string(int index)>& buttonLabel,
                                const std::function<UIIcon(int index)>& rowIcon) const {
   const bool prewarmed = prewarmRows(renderer, UI_10_FONT_ID, 1 << EpdFontFamily::REGULAR, 0, buttonCount, buttonLabel);
+  const int menuRowHeight = BaseMetrics::values.menuRowHeight + UITheme::uiLineGrowth();
   for (int i = 0; i < buttonCount; ++i) {
     const int tileY = BaseMetrics::values.verticalSpacing + rect.y +
-                      static_cast<int>(i) * (BaseMetrics::values.menuRowHeight + BaseMetrics::values.menuSpacing);
+                      static_cast<int>(i) * (menuRowHeight + BaseMetrics::values.menuSpacing);
 
     const bool selected = selectedIndex == i;
 
     if (selected) {
       renderer.fillRect(rect.x + BaseMetrics::values.contentSidePadding, tileY,
-                        rect.width - BaseMetrics::values.contentSidePadding * 2, BaseMetrics::values.menuRowHeight);
+                        rect.width - BaseMetrics::values.contentSidePadding * 2, menuRowHeight);
     } else {
       renderer.drawRect(rect.x + BaseMetrics::values.contentSidePadding, tileY,
-                        rect.width - BaseMetrics::values.contentSidePadding * 2, BaseMetrics::values.menuRowHeight);
+                        rect.width - BaseMetrics::values.contentSidePadding * 2, menuRowHeight);
     }
 
     std::string labelStr = buttonLabel(i);
@@ -1002,8 +1029,7 @@ void BaseTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
     const int textWidth = renderer.getTextWidth(UI_10_FONT_ID, label);
     const int textX = rect.x + (rect.width - textWidth) / 2;
     const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
-    const int textY =
-        tileY + (BaseMetrics::values.menuRowHeight - lineHeight) / 2;  // vertically centered assuming y is top of text
+    const int textY = tileY + (menuRowHeight - lineHeight) / 2;  // vertically centered assuming y is top of text
     // Invert text when the tile is selected, to contrast with the filled background
     renderer.drawText(UI_10_FONT_ID, textX, textY, label, selectedIndex != i);
   }
@@ -1097,6 +1123,7 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
                               const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated,
                               const int timeLeftSeconds, const int stableCurrentPage, const int stablePageCount) const {
   auto metrics = UITheme::getInstance().getMetrics();
+  const int statusFont = UITheme::statusBarFontId();
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
   renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
                                    &orientedMarginLeft);
@@ -1124,21 +1151,23 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
 
     // Draw the estimate marker separately so it can use the next UI font size.
     const bool showEstimate = pageCountEstimated && sb.showChapterPageCount;
+    // Above Small UI_10 is no longer the next size up; the marker keeps the status bar's font.
+    const int estimateFont = statusFont == SMALL_FONT_ID ? UI_10_FONT_ID : statusFont;
 
     formatStatusProgress(progressStr, sizeof(progressStr), sb.showChapterPageCount, sb.showBookProgressPercent,
                          bookProgress, currentPage, pageCount, showStable ? stableCurrentPage : 0,
                          showStable ? stablePageCount : 0);
 
-    int progressTextWidth = renderer.getTextWidth(SMALL_FONT_ID, progressStr);
-    const int estimateWidth = showEstimate ? renderer.getTextWidth(UI_10_FONT_ID, "~") : 0;
+    int progressTextWidth = renderer.getTextWidth(statusFont, progressStr);
+    const int estimateWidth = showEstimate ? renderer.getTextWidth(estimateFont, "~") : 0;
     constexpr int estimateGap = 2;
     const int estimateSpacing = showEstimate ? estimateGap : 0;
     const int progressX = rightClusterX - estimateWidth - estimateSpacing - progressTextWidth;
     if (showEstimate) {
-      const int estimateY = textY + (renderer.getLineHeight(SMALL_FONT_ID) - renderer.getLineHeight(UI_10_FONT_ID)) / 2;
-      renderer.drawText(UI_10_FONT_ID, progressX, estimateY, "~");
+      const int estimateY = textY + (renderer.getLineHeight(statusFont) - renderer.getLineHeight(estimateFont)) / 2;
+      renderer.drawText(estimateFont, progressX, estimateY, "~");
     }
-    renderer.drawText(SMALL_FONT_ID, progressX + estimateWidth + estimateSpacing, textY, progressStr);
+    renderer.drawText(statusFont, progressX + estimateWidth + estimateSpacing, textY, progressStr);
 
     rightClusterWidth += estimateWidth + estimateSpacing + progressTextWidth;
   }
@@ -1156,9 +1185,9 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
       snprintf(timeStr, sizeof(timeStr), tr(STR_TIME_LEFT_H_MIN), minutes / 60, minutes % 60);
     }
     // The same gap the page count and percent keep between them.
-    const int gap = rightClusterWidth > 0 ? renderer.getTextWidth(SMALL_FONT_ID, "  ") : 0;
-    const int timeWidth = renderer.getTextWidth(SMALL_FONT_ID, timeStr);
-    renderer.drawText(SMALL_FONT_ID, rightClusterX - rightClusterWidth - gap - timeWidth, textY, timeStr);
+    const int gap = rightClusterWidth > 0 ? renderer.getTextWidth(statusFont, "  ") : 0;
+    const int timeWidth = renderer.getTextWidth(statusFont, timeStr);
+    renderer.drawText(statusFont, rightClusterX - rightClusterWidth - gap - timeWidth, textY, timeStr);
     rightClusterWidth += gap + timeWidth;
   }
 
@@ -1189,7 +1218,7 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
       const uint16_t percentage = powerManager.getBatteryPercentage();
       // width of icon + spacing + text for layout purposes
       batteryWidth +=
-          batteryPercentSpacing + renderer.getTextWidth(SMALL_FONT_ID, (std::to_string(percentage) + "%").c_str());
+          batteryPercentSpacing + renderer.getTextWidth(statusFont, (std::to_string(percentage) + "%").c_str());
     }
 
     leftClusterWidth += batteryWidth;
@@ -1199,7 +1228,7 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   if (sb.showsClock() && halClock.hasTime()) {
     char timeBuf[9];
     if (halClock.formatTime(timeBuf, sizeof(timeBuf), sb.clock12h)) {
-      int clockTextWidth = renderer.getTextWidth(SMALL_FONT_ID, timeBuf);
+      int clockTextWidth = renderer.getTextWidth(statusFont, timeBuf);
       int clockX = 0;
       // Position to the left or right of the progress text (with a small gap)
       if (sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT) {
@@ -1209,7 +1238,7 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
         clockX = rightClusterX - rightClusterWidth - (rightClusterWidth > 0 ? 10 : 0) - clockTextWidth;
         rightClusterWidth += clockTextWidth + 10;
       }
-      renderer.drawText(SMALL_FONT_ID, clockX, textY, timeBuf);
+      renderer.drawText(statusFont, clockX, textY, timeBuf);
     }
   }
 
@@ -1239,18 +1268,18 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
     int availableTitleSpace = rendererableScreenWidth - 2 * titleMarginLeftAdjusted;
 
     int titleWidth;
-    titleWidth = renderer.getTextWidth(SMALL_FONT_ID, title.c_str());
+    titleWidth = renderer.getTextWidth(statusFont, title.c_str());
     if (titleWidth > availableTitleSpace) {
       // Not enough space to center on the screen, center it within the remaining space instead
       availableTitleSpace = rendererableScreenWidth - titleMarginLeft - titleMarginRight;
       titleMarginLeftAdjusted = titleMarginLeft;
     }
     if (titleWidth > availableTitleSpace) {
-      title = renderer.truncatedText(SMALL_FONT_ID, title.c_str(), availableTitleSpace);
-      titleWidth = renderer.getTextWidth(SMALL_FONT_ID, title.c_str());
+      title = renderer.truncatedText(statusFont, title.c_str(), availableTitleSpace);
+      titleWidth = renderer.getTextWidth(statusFont, title.c_str());
     }
 
-    renderer.drawText(SMALL_FONT_ID,
+    renderer.drawText(statusFont,
                       titleMarginLeftAdjusted + metrics.statusBarHorizontalMargin + orientedMarginLeft +
                           (availableTitleSpace - titleWidth) / 2,
                       textY, title.c_str());

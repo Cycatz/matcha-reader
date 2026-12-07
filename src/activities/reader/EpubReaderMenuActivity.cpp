@@ -49,6 +49,7 @@ void EpubReaderMenuActivity::buildMenuRowItems() {
     switch (menuItems[i].action) {
       case MenuAction::WORD_LOOKUP:
       case MenuAction::TRANSLATE_PAGE:
+      case MenuAction::ASK_AI_SELECTION:
       case MenuAction::DISPLAY_QR:
         item.enabled = hasPageText;
         break;
@@ -98,7 +99,8 @@ std::vector<EpubReaderMenuActivity::MenuItem> EpubReaderMenuActivity::buildMenuI
   items.push_back({MenuAction::TRANSLATE_PAGE, StrId::STR_TRANSLATE_PAGE});
   if (!mangaMode) {
     items.push_back({MenuAction::ASK_AI, StrId::STR_ASK_AI});
-    // Select text with the buttons first; touch devices also get Ask AI on the selection bar.
+    // Select text with the buttons first. Meant for button devices; touch devices list it too,
+    // beside Ask AI on the selection bar.
     items.push_back({MenuAction::ASK_AI_SELECTION, StrId::STR_ASK_AI_SELECTION});
   }
   // Vertical Text and Furigana moved into Reader Settings (SettingInfo::DynamicToggle, gated

@@ -75,11 +75,12 @@ class EpubReaderMenuActivity final : public UiListActivity {
   // are set once in the constructor (buildMenuRowItems()); buildScreen()
   // only refreshes the rows whose value reflects live state (rotation,
   // page-turn interval, night mode, Bluetooth, frontlight).
-  // 21 rows at most in the fork's buildMenuItems() (Word Lookup, Translate Page, Panels Only and
-  // Reader Settings on top of upstream's set, plus upstream's Night Mode, Bluetooth and Frontlight,
-  // plus Create/View Clippings); 23 leaves headroom for one more without a silent truncation, which a
+  // 22 rows at most in the fork's buildMenuItems() for an EPUB (Word Lookup, Translate Page, Ask AI,
+  // Ask AI about Selection and Reader Settings on top of upstream's set, plus upstream's Night Mode,
+  // Bluetooth and Frontlight, plus Create/View Clippings); manga drops Ask AI and Dictionary for
+  // Panels Only. 25 leaves headroom for a few more without a silent truncation, which a
   // fixed-capacity array cannot report.
-  static constexpr size_t MAX_MENU_ITEMS = 23;
+  static constexpr size_t MAX_MENU_ITEMS = 25;
   freeink::ui::ListItem menuRowItems[MAX_MENU_ITEMS]{};
   void buildMenuRowItems();
 
@@ -100,9 +101,10 @@ class EpubReaderMenuActivity final : public UiListActivity {
   // Fixed menu layout
   // Not const: the fork rebuilds the row set when a toggle changes what is shown.
   std::vector<MenuItem> menuItems;
-  // Whether the CURRENT page/panel has text to act on. Word Lookup / Translate / QR stay in the
-  // list but render with ListItem::enabled=false when it doesn't, so their positions never shift
-  // page-to-page (manga panels without OCR'd dialogue, image-only EPUB pages).
+  // Whether the CURRENT page/panel has text to act on. Word Lookup / Translate / Ask AI about
+  // Selection / QR stay in the list but render with ListItem::enabled=false when it doesn't, so
+  // their positions never shift page-to-page (manga panels without OCR'd dialogue, image-only
+  // EPUB pages).
   bool hasPageText = true;
 
   OptionPopup optionPopup;

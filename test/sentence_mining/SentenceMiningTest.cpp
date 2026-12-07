@@ -190,3 +190,13 @@ TEST(SentenceMiningFiles, DefinitionDropsThePanelsExampleBars) {
   EXPECT_EQ(definitionHtml("1. to content oneself with\n  │ 運命に甘んじる。\n  │ To accept one's fate."),
             "1. to content oneself with<br>運命に甘んじる。<br>To accept one's fate.");
 }
+
+TEST(SentenceMiningCsv, WordsFromRowsSkipsHeaderAndAddsReading) {
+  const std::string rows =
+      headerLines() + "g1,猫,ねこ,\"a, b\",def\n" + "g2,cat,,\"two\nlines\",def\n" + "g3,\"say \"\"hi\"\"\",,s,d\n";
+  const auto words = wordsFromRows(rows);
+  ASSERT_EQ(words.size(), 3u);
+  EXPECT_EQ(words[0], "猫 (ねこ)");
+  EXPECT_EQ(words[1], "cat");
+  EXPECT_EQ(words[2], "say \"hi\"");
+}

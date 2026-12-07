@@ -2,6 +2,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 // Formatting for the sentence-mining export: one CSV row per saved word, laid out so Anki's
 // importer configures itself from the header lines (separator, HTML, GUID and tags columns).
@@ -83,6 +84,10 @@ std::string exportPath(std::string_view language);
 // A folder without a language segment falls back to the book's language, reduced to its
 // primary subtag ("en-US" -> "en").
 std::string languageForDictionary(std::string_view folderName, std::string_view bookLanguage);
+
+// The saved words in complete CSV rows (Anki's '#' header lines are skipped), in file order, as
+// "word (reading)", or "word" when the row has no reading. Quoted fields may hold line breaks.
+std::vector<std::string> wordsFromRows(std::string_view rows);
 
 // A definition already in HTML (StarDict HTML dictionaries), capped without cutting a tag in half.
 std::string capHtml(std::string_view html);

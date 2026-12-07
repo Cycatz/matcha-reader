@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // Saving looked-up words for sentence mining: one CSV row per word, appended to a file Anki
 // imports with no setup (see SentenceMiningCsv.h for the row layout).
@@ -42,6 +43,10 @@ enum class SaveResult : uint8_t { Saved, AlreadySaved, Failed };
 // in another sentence is a new card. Anki's header lines go first when the file is new. One file
 // per language, so each imports into its own deck. A file is only ever extended.
 SaveResult saveOnce(const Card& card, std::string_view language);
+
+// The newest saved words for `language`, newest first, as "word (reading)". Reads only the
+// file's last `maxBytes`, so the oldest rows of a long file are not seen.
+std::vector<std::string> recentWords(std::string_view language, size_t maxBytes);
 
 // Today's date as YYYY-MM-DD, or empty when the device has no idea what day it is.
 std::string today();

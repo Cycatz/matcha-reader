@@ -390,4 +390,57 @@ std::string definitionHtml(std::string_view plain) {
   return out;
 }
 
+namespace {
+// One CSV field starting at s[i] (quoted or not); i ends past the trailing comma or at the line end.
+std::string readCsvField(const std::string_view s, size_t& i) {
+  std::string out;
+  if (i < s.size() && s[i] == '"') {
+    i++;
+    while (i < s.size()) {
+      if (s[i] == '"') {
+        if (i + 1 < s.size() && s[i + 1] == '"') {
+          out += '"';
+          i += 2;
+          continue;
+        }
+        i++;
+        break;
+      }
+      out += s[i++];
+    }
+  } else {
+    while (i < s.size() && s[i] != ',' && s[i] != '\n') out += s[i++];
+  }
+  if (i < s.size() && s[i] == ',') i++;
+  return out;
+}
+}  // namespace
+
+std::vector<std::string> wordsFromRows(const std::string_view rows) {
+  std::vector<std::string> words;
+  words.reserve(64);
+  size_t lineStart = 0;
+  while (lineStart < rows.size()) {
+    size_t i = lineStart;
+    if (rows[i] == '#' || rows[i] == '\n') {
+      const size_t nl = rows.find('\n', i);
+      lineStart = nl == std::string_view::npos ? rows.size() : nl + 1;
+      continue;
+    }
+    readCsvField(rows, i);  // GUID
+    std::string word = readCsvField(rows, i);
+    const std::string reading = readCsvField(rows, i);
+    if (!reading.empty()) word += " (" + reading + ")";
+    if (!word.empty()) words.push_back(std::move(word));
+    // Skip the rest of the row; quoted fields may hold newlines.
+    bool quoted = false;
+    while (i < rows.size() && (quoted || rows[i] != '\n')) {
+      if (rows[i] == '"') quoted = !quoted;
+      i++;
+    }
+    lineStart = i + 1;
+  }
+  return words;
+}
+
 }  // namespace sentencemining

@@ -5,6 +5,7 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <ctime>
 
@@ -83,6 +84,28 @@ std::string today() {
   char buf[12];
   snprintf(buf, sizeof(buf), "%04d-%02d-%02d", local.tm_year + 1900, local.tm_mon + 1, local.tm_mday);
   return buf;
+}
+
+std::vector<std::string> recentWords(const std::string_view language, const size_t maxBytes) {
+  const std::string path = exportPath(language);
+  HalFile file;
+  if (!Storage.exists(path.c_str()) || !Storage.openFileForRead("MINE", path.c_str(), file)) return {};
+  const size_t size = file.size();
+  const size_t start = size > maxBytes ? size - maxBytes : 0;
+  // Bounded by maxBytes (a few KB) and freed on return.
+  std::string tail;
+  tail.resize(size - start);
+  if (!file.seekSet(start) || file.read(&tail[0], tail.size()) != static_cast<int>(tail.size())) return {};
+  size_t first = 0;
+  if (start > 0) {
+    // Started mid-row: drop the partial first line.
+    first = tail.find('\n');
+    if (first == std::string::npos) return {};
+    first++;
+  }
+  std::vector<std::string> words = wordsFromRows(std::string_view(tail).substr(first));
+  std::reverse(words.begin(), words.end());
+  return words;
 }
 
 }  // namespace sentencemining

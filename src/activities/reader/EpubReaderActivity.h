@@ -20,6 +20,7 @@
 #include "ReaderActivity.h"
 #include "ReaderToolbarUi.h"
 #include "WordSelectionScan.h"
+#include "ai/AiContext.h"
 #include "components/OptionPopup.h"
 #include "util/CjkScript.h"
 
@@ -782,10 +783,10 @@ class EpubReaderActivity final : public ReaderActivity {
   // A selection to translate instead of the page; consumed by openTranslationPanel() once the
   // page has been repainted without the selection UI.
   std::string pendingTranslationText;
-  // Ask AI: the selection it was opened on (empty from the menu), the context it saves to the
-  // card for AiActivity, and the launch.
+  // Ask AI: the selection it was opened on (empty from the menu), what the reader knows for
+  // ai::saveContext(), and the launch.
   std::string pendingAiSelection;
-  void saveAiContext(const std::string& selection);
+  ai::ReaderFacts aiReaderFacts(std::string selection);
   void openAskAi();
   // Repaints the current page, vertical or horizontal (body + status bar), for the word-lookup
   // panel's select view, which owns no page of its own -- a VerticalPage copy would cost ~15KB,

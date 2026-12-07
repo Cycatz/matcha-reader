@@ -146,16 +146,16 @@ void clearContext() {
   for (int i = 0; i < GROUP_COUNT; i++) Storage.remove(groupPath(i).c_str());
 }
 
-bool writeGroupText(const int index, const std::string& text) {
+bool writeGroupText(const Group group, const std::string& text) {
   HalFile file;
-  if (!Storage.openFileForWrite("AI", groupPath(index), file)) return false;
+  if (!Storage.openFileForWrite("AI", groupPath(groupIndex(group)), file)) return false;
   const size_t len = std::min(text.size(), CONTEXT_BUDGET);
   size_t end = len;
   while (end < text.size() && end > 0 && (static_cast<uint8_t>(text[end]) & 0xC0) == 0x80) end--;
   return file.write(text.data(), end) == end;
 }
 
-RecordWriter::RecordWriter(const int index) { Storage.openFileForWrite("AI", groupPath(index), file); }
+RecordWriter::RecordWriter(const Group group) { Storage.openFileForWrite("AI", groupPath(groupIndex(group)), file); }
 
 bool RecordWriter::add(const std::string& record) {
   if (!file || written >= CONTEXT_BUDGET || record.empty()) return file && written < CONTEXT_BUDGET;

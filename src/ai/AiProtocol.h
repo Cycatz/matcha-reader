@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include <HalStorage.h>
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -24,6 +25,8 @@ enum Group : uint8_t {
   GROUP_TOC = 1 << 5,       // book.toc
 };
 constexpr int GROUP_COUNT = 6;
+// A group's bit index, which numbers its file and its JSON name.
+constexpr int groupIndex(const Group group) { return std::countr_zero(static_cast<unsigned>(group)); }
 // What an action gets when it names no groups.
 constexpr uint8_t DEFAULT_GROUPS = GROUP_SELECTION | GROUP_PAGE;
 // Bytes of big-field text one request carries at most (selected text, page text, highlights,
@@ -63,12 +66,12 @@ std::string metaPath();
 std::string groupPath(int index);
 constexpr char RECORD_SEPARATOR = '\x1e';
 void clearContext();
-// Writes `text` for a plain-text group, cut to CONTEXT_BUDGET on a UTF-8 boundary.
-bool writeGroupText(int index, const std::string& text);
+// Writes `text` for a plain-text group (selection, page), cut to CONTEXT_BUDGET on a UTF-8 boundary.
+bool writeGroupText(Group group, const std::string& text);
 // Appends records to a group file until CONTEXT_BUDGET bytes are written.
 class RecordWriter {
  public:
-  explicit RecordWriter(int index);
+  explicit RecordWriter(Group group);
   // False once the budget is full (or the file could not be opened): stop gathering.
   bool add(const std::string& record);
 

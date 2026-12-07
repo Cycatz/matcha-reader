@@ -21,9 +21,7 @@
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
-#include <PersistableStore.h>
 #include <ResidentFiles.h>
-#include <SentenceMiningCsv.h>
 #include <Serialization.h>
 #include <TrustedTime.h>
 #include <WiFi.h>
@@ -77,7 +75,6 @@
 #include "activities/settings/ReaderSettingsActivity.h"
 #include "activities/settings/TextSettingsActivity.h"
 #include "activities/util/ConfirmationActivity.h"
-#include "ai/AiProtocol.h"
 #include "clippings/ClippingText.h"
 #include "clippings/ClippingWordFont.h"
 #include "clippings/ClippingsManager.h"
@@ -6454,165 +6451,80 @@ void EpubReaderActivity::openTranslationFor(std::string text, const StrId title)
   startActivityForResult(std::move(translation), [this](const ActivityResult&) { requestUpdate(); });
 }
 
-namespace {
-// One CSV field starting at s[i] (quoted or not); i ends past the trailing comma or at the line end.
-std::string readCsvField(const std::string& s, size_t& i) {
-  std::string out;
-  if (i < s.size() && s[i] == '"') {
-    i++;
-    while (i < s.size()) {
-      if (s[i] == '"') {
-        if (i + 1 < s.size() && s[i + 1] == '"') {
-          out += '"';
-          i += 2;
-          continue;
-        }
-        i++;
-        break;
-      }
-      out += s[i++];
-    }
-  } else {
-    while (i < s.size() && s[i] != ',' && s[i] != '\n') out += s[i++];
-  }
-  if (i < s.size() && s[i] == ',') i++;
-  return out;
-}
-
-// The saved-word list for Ask AI's "vocab": the newest rows of the book language's sentence-mining
-// CSV (Word and Reading columns), newest first. Reads only the file's last few KB.
-void addVocabRecords(const char* language, ai::RecordWriter& writer) {
-  constexpr size_t TAIL_BYTES = 8192;
-  const std::string path = sentencemining::exportPath(language ? language : "");
-  HalFile file;
-  if (!Storage.exists(path.c_str()) || !Storage.openFileForRead("AI", path, file)) return;
-  const size_t size = file.size();
-  const size_t start = size > TAIL_BYTES ? size - TAIL_BYTES : 0;
-  std::string tail;
-  tail.resize(size - start);
-  if (!file.seekSet(start) || file.read(&tail[0], tail.size()) != static_cast<int>(tail.size())) return;
-  size_t lineStart = start > 0 ? tail.find('\n') + 1 : 0;  // drop the partial first line
-  if (lineStart == 0 && start > 0) return;
-  std::vector<std::string> words;
-  words.reserve(64);
-  while (lineStart < tail.size()) {
-    size_t i = lineStart;
-    if (tail[i] == '#' || tail[i] == '\n') {
-      const size_t nl = tail.find('\n', i);
-      lineStart = nl == std::string::npos ? tail.size() : nl + 1;
-      continue;
-    }
-    readCsvField(tail, i);  // GUID
-    std::string word = readCsvField(tail, i);
-    const std::string reading = readCsvField(tail, i);
-    if (!reading.empty()) word += " (" + reading + ")";
-    if (!word.empty()) words.push_back(std::move(word));
-    // Skip the rest of the row; quoted fields may hold newlines.
-    bool quoted = false;
-    while (i < tail.size() && (quoted || tail[i] != '\n')) {
-      if (tail[i] == '"') quoted = !quoted;
-      i++;
-    }
-    lineStart = i + 1;
-  }
-  for (auto it = words.rbegin(); it != words.rend(); ++it) {
-    if (!writer.add(*it)) break;
-  }
-}
-}  // namespace
-
-void EpubReaderActivity::saveAiContext(const std::string& selection) {
-  ai::clearContext();
-  if (!selection.empty()) ai::writeGroupText(0, selection);
-  const std::string pageText = currentPageText();
-  if (!pageText.empty()) ai::writeGroupText(1, pageText);
-
-  {
-    ai::RecordWriter writer(2);
-    std::string text;
-    for (size_t i = 0; i < CLIPPINGS.clippingCount(); i++) {
-      if (CLIPPINGS.readClippingText(i, text) && !text.empty() && !writer.add(text)) break;
-    }
-  }
-  {
-    ai::RecordWriter writer(3);
-    addVocabRecords(getBookLanguage(), writer);
-  }
-  {
-    // Previous pages of this chapter, nearest first, until the budget is full.
-    ai::RecordWriter writer(4);
-    constexpr int MAX_PREVIOUS_PAGES = 12;
-    if (verticalSection) {
-      RenderLock lock(*this);  // shared page slot -- see currentPageText()
-      const int current = verticalSection->currentPage;
-      for (int p = current - 1; p >= 0 && p >= current - MAX_PREVIOUS_PAGES; p--) {
-        const VerticalPage* page = verticalSection->getPage(p);
-        if (!page || !writer.add(PageTextExtractor::fromVerticalPage(*page))) break;
-      }
-      verticalSection->getPage(current);  // leave the slot on the page on screen
-    } else if (section) {
-      for (int p = section->currentPage - 1; p >= 0 && p >= section->currentPage - MAX_PREVIOUS_PAGES; p--) {
-        auto page = section->loadPage(p);
-        if (!page || !writer.add(PageTextExtractor::fromHorizontalPage(*page))) break;
-      }
-    }
-  }
-  {
-    ai::RecordWriter writer(5);
-    const int count = epub->getTocItemsCount();
-    for (int i = 0; i < count; i++) {
-      if (!writer.add(epub->getTocItem(i).title)) break;
-    }
-  }
-
-  JsonDocument meta;
-  JsonObject book = meta["book"].to<JsonObject>();
-  book["title"] = epub->getTitle();
-  book["author"] = epub->getAuthor();
+ai::ReaderFacts EpubReaderActivity::aiReaderFacts(std::string selection) {
+  ai::ReaderFacts facts;
+  facts.selection = std::move(selection);
+  facts.pageText = currentPageText();
+  facts.title = epub->getTitle();
+  facts.author = epub->getAuthor();
   const char* lang = getBookLanguage();
-  book["lang"] = lang ? lang : "";
-  book["publisher"] = epub->readPublisher();
-  book["file"] = epub->getPath();
+  facts.language = lang ? lang : "";
+  facts.publisher = epub->readPublisher();
+  facts.file = epub->getPath();
   const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
-  book["chapter"] = tocIndex >= 0 ? epub->getTocItem(tocIndex).title : std::string();
-  book["chapter_index"] = currentSpineIndex;
+  if (tocIndex >= 0) facts.chapter = epub->getTocItem(tocIndex).title;
+  facts.chapterIndex = currentSpineIndex;
   // Page numbers and progress as the reader menu header shows them.
   updateChapterPageSpan(lastViewportWidth, lastViewportHeight);
   const auto span = sectionPageSpan();
-  float progress = 0.0f;
   if (bookPagesTotal > 0) {
-    progress = static_cast<float>(bookPagesBefore + span.page) / static_cast<float>(bookPagesTotal);
-    book["page"] = bookPagesBefore + span.page;
-    book["total_pages"] = bookPagesTotal;
+    facts.progress = static_cast<float>(bookPagesBefore + span.page) / static_cast<float>(bookPagesTotal);
+    facts.page = bookPagesBefore + span.page;
+    facts.totalPages = bookPagesTotal;
   } else {
     if (span.count > 0) {
-      progress = epub->calculateProgress(currentSpineIndex, static_cast<float>(span.page - 1) / span.count);
+      facts.progress = epub->calculateProgress(currentSpineIndex, static_cast<float>(span.page - 1) / span.count);
     }
-    book["page"] = chapterPagesBefore + span.page;
-    book["total_pages"] = std::max(chapterPagesTotal, chapterPagesBefore + span.page);
+    facts.page = chapterPagesBefore + span.page;
+    facts.totalPages = std::max(chapterPagesTotal, chapterPagesBefore + span.page);
   }
-  book["progress"] = std::round(std::clamp(progress, 0.0f, 1.0f) * 1000.0f) / 1000.0f;
 
-  BookReadingStats inkBook;
-  GlobalReadingStats inkGlobal;
-  readingStatsSnapshot(inkBook, inkGlobal);
-  JsonObject reading = meta["reading"].to<JsonObject>();
-  reading["book_seconds"] = inkBook.totalReadingSeconds;
-  reading["book_sessions"] = inkBook.sessionCount;
-  reading["book_pages_turned"] = inkBook.totalPagesTurned;
-  reading["seconds_per_page"] = inkBook.avgSecondsPerForwardPage;
-  reading["time_left_seconds"] = inkBook.estimatedTimeLeftSeconds;
-  reading["total_seconds"] = inkGlobal.totalReadingSeconds;
-  reading["total_pages_turned"] = inkGlobal.totalPagesTurned;
-  reading["total_sessions"] = inkGlobal.totalSessions;
-  reading["books_finished"] = inkGlobal.completedBooks;
-  PersistableStoreBase::writeDocToFile(ai::metaPath().c_str(), meta);
+  {
+    BookReadingStats book;
+    GlobalReadingStats global;
+    readingStatsSnapshot(book, global);
+    auto& r = facts.reading;
+    r.bookSeconds = book.totalReadingSeconds;
+    r.bookSessions = book.sessionCount;
+    r.bookPagesTurned = book.totalPagesTurned;
+    r.secondsPerPage = book.avgSecondsPerForwardPage;
+    r.timeLeftSeconds = book.estimatedTimeLeftSeconds;
+    r.totalSeconds = global.totalReadingSeconds;
+    r.totalPagesTurned = global.totalPagesTurned;
+    r.totalSessions = global.totalSessions;
+    r.booksFinished = global.completedBooks;
+  }
+
+  facts.previousPages = [this](const ai::RecordSink& add) {
+    if (verticalSection) {
+      RenderLock lock(*this);  // shared page slot -- see currentPageText()
+      const int current = verticalSection->currentPage;
+      for (int p = current - 1; p >= 0 && p >= current - ai::MAX_PREVIOUS_PAGES; p--) {
+        const VerticalPage* page = verticalSection->getPage(p);
+        if (!page || !add(PageTextExtractor::fromVerticalPage(*page))) break;
+      }
+      verticalSection->getPage(current);  // leave the slot on the page on screen
+    } else if (section) {
+      for (int p = section->currentPage - 1; p >= 0 && p >= section->currentPage - ai::MAX_PREVIOUS_PAGES; p--) {
+        auto page = section->loadPage(p);
+        if (!page || !add(PageTextExtractor::fromHorizontalPage(*page))) break;
+      }
+    }
+  };
+  facts.tocTitles = [this](const ai::RecordSink& add) {
+    const int count = epub->getTocItemsCount();
+    for (int i = 0; i < count; i++) {
+      if (!add(epub->getTocItem(i).title)) break;
+    }
+  };
+  return facts;
 }
 
 void EpubReaderActivity::openAskAi() {
   std::string selection = std::move(pendingAiSelection);
   pendingAiSelection.clear();
-  saveAiContext(selection);  // takes the render lock itself where the page slot is shared
+  // previousPages takes the render lock itself where the page slot is shared.
+  ai::saveContext(aiReaderFacts(std::move(selection)));
   // Free the chapter for the Wi-Fi and TLS heap, as openTranslationFor() does.
   nextPageNumber = verticalSection ? verticalSection->currentPage : section ? section->currentPage : nextPageNumber;
   {

@@ -31,7 +31,8 @@ void MarkupTextPages::clear() {
 void MarkupTextPages::layout(const GfxRenderer& renderer, const int fontId, const std::string& text, const int width,
                              const int height) {
   clear();
-  runs.reserve(text.size() / 6 + 8);
+  // About one run per word and its space; a short reserve would grow the vector mid-layout.
+  runs.reserve(text.size() / 5 + 8);
   lines.reserve(text.size() / 32 + 8);
   // Regular and bold: merge every codepoint into the SD font's advance table up front.
   renderer.ensureSdCardFontReady(fontId, text.c_str(), 0x03);

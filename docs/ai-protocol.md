@@ -72,7 +72,8 @@ At most 24 server actions are kept.
 ### How device actions combine with server actions
 
 Both kinds are listed; nothing is merged or overridden. A device action is sent with
-`action` = its name and `prompt` = the prompt typed on the web page, exactly as typed. The reader
+`action` = its name and `prompt` = the prompt typed on the web page, cut to 1 KB (1024 bytes of
+UTF-8, about 340 CJK characters; the web page also stops at 1024 characters). The reader
 does not fill in placeholders: a prompt like `Explain {selected_text} simply` reaches the server
 as written, and the server substitutes what it wants from the request. The example server
 replaces the placeholders listed in its `PLACEHOLDERS` (`{selected_text}`, `{title}`, ...) with

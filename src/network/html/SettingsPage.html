@@ -630,7 +630,7 @@
       '<div class="setting-row"><span class="setting-name">Name</span>' +
         '<span class="setting-control"><input type="text" id="ai-aname-' + i + '" value="' + escapeHtml(a.name || '') + '"></span></div>' +
       '<div class="setting-row"><span class="setting-name">Prompt</span>' +
-        '<span class="setting-control"><textarea rows="3" style="width:100%" id="ai-aprompt-' + i + '">' + escapeHtml(a.prompt || '') + '</textarea></span></div>' +
+        '<span class="setting-control"><textarea rows="3" maxlength="1024" style="width:100%" id="ai-aprompt-' + i + '">' + escapeHtml(a.prompt || '') + '</textarea></span></div>' +
       '<div class="setting-row"><span class="setting-name">Send</span><span class="setting-control">' + boxes + '</span></div>' +
       '<div class="item-actions"><button class="btn-small btn-delete" onclick="removeAiAction(' + i + ')">Delete</button></div>' +
     '</div>';

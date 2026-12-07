@@ -229,7 +229,7 @@ async def run(request: Request) -> JSONResponse:
         title, display, template = action["title"], action["display"], action["prompt"]
     else:
         title, display, template = req.get("action") or "Ask AI", "panel", ""
-    # A device action's prompt arrives in "prompt", exactly as typed on the web page. It wins even
+    # A device action's prompt arrives in "prompt" as typed on the web page (cut to 1 KB). It wins even
     # when the device action has the same name as one of ACTIONS.
     if req.get("prompt"):
         template = req["prompt"]

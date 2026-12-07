@@ -268,6 +268,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     TRANSLATE_TO_FRENCH,
     TRANSLATE_TO_GERMAN,
     TRANSLATE_TO_SPANISH,
+    // Chinese or Japanese text to English, anything else to Traditional Chinese (Taiwan).
+    TRANSLATE_TO_AUTO,
     TRANSLATE_TO_COUNT
   };
 

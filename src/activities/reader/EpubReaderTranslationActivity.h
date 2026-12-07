@@ -47,6 +47,8 @@ class EpubReaderTranslationActivity final : public Activity {
   State state = WIFI_SELECTION;
   std::string sourceText;
   std::string translatedText;
+  // The language this run translates into (Auto resolved from the page).
+  uint8_t target = 0;
   std::string errorMessage;
   bool hasPreTranslation = false;
   bool resumedAfterRestart = false;

@@ -595,7 +595,8 @@ to that book only.
 
 - **Translate To**: the language that **Translate Page** and selection translation write in: **English** (default),
   **Traditional Chinese (Taiwan)** (with Taiwan wording, 台灣用語), **Simplified Chinese**, **Japanese**,
-  **French**, **German** or **Spanish**. See [§6.2](#62-page-translation).
+  **French**, **German**, **Spanish**, or **Auto (Chinese to English, others to Chinese)**: a Chinese page becomes
+  English, and any other page (English, Japanese, ...) becomes Traditional Chinese (Taiwan). See [§6.2](#62-page-translation).
 
 - **Customise Status Bar**: The line of information at the edge of the page while you read. Set it up one item at a
   time, in CrossInk's order: chapter page count, stable page numbers, book progress percentage, progress bar (hidden,

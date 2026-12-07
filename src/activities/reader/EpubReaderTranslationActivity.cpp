@@ -9,6 +9,7 @@
 #include <Logging.h>
 #include <SdSystemDir.h>
 #include <SecureHttpClient.h>
+#include <Utf8.h>
 #include <WiFi.h>
 #include <esp_crt_bundle.h>
 
@@ -66,8 +67,37 @@ constexpr const char* TRANSLATE_TO_PROMPT_NAMES[] = {
     "German",
     "Spanish",
 };
-static_assert(std::size(TRANSLATE_TO_PROMPT_NAMES) == CrossPointSettings::TRANSLATE_TO_COUNT,
-              "one prompt name per TRANSLATE_TO value");
+static_assert(std::size(TRANSLATE_TO_PROMPT_NAMES) == CrossPointSettings::TRANSLATE_TO_AUTO,
+              "one prompt name per fixed TRANSLATE_TO value; Auto resolves to one of them");
+
+// Auto: a Chinese page (mostly Han, no kana) goes to English; Japanese (any real amount of kana) and
+// everything else go to Traditional Chinese (Taiwan).
+uint8_t resolveTranslateTarget(const std::string& text) {
+  const uint8_t setting = SETTINGS.translateTo;
+  if (setting < CrossPointSettings::TRANSLATE_TO_AUTO) return setting;
+  if (setting != CrossPointSettings::TRANSLATE_TO_AUTO) return CrossPointSettings::TRANSLATE_TO_ENGLISH;
+  size_t cjk = 0;
+  size_t kana = 0;
+  size_t letters = 0;
+  const auto* p = reinterpret_cast<const unsigned char*>(text.c_str());
+  while (*p) {
+    const uint32_t cp = utf8NextCodepoint(&p);
+    const bool isCjk = (cp >= 0x3040 && cp <= 0x30FF) || (cp >= 0x3400 && cp <= 0x9FFF) ||
+                       (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0x20000 && cp <= 0x2FFFF);
+    if (isCjk) {
+      cjk++;
+      if (cp >= 0x3040 && cp <= 0x30FF) kana++;
+      letters++;
+    } else if ((cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z') || (cp >= 0xC0 && cp < 0x2000)) {
+      letters++;
+    }
+  }
+  // A Latin word is several letters but one CJK character is a word: weigh CJK up. Japanese prose is
+  // a large share kana; Chinese has none, so a tenth of the CJK characters marks Japanese.
+  const bool mostlyCjk = cjk * 4 >= letters - cjk;
+  const bool japanese = kana * 10 >= cjk && kana > 0;
+  return mostlyCjk && !japanese ? CrossPointSettings::TRANSLATE_TO_ENGLISH : CrossPointSettings::TRANSLATE_TO_ZH_TW;
+}
 // The page behind the panel, kept across the full-screen Wi-Fi list and a silent restart.
 static std::string backgroundPath() { return sdsystem::path("translate_bg.bin"); }
 // A saved network either answers within this or is out of range; the Wi-Fi list takes over then.
@@ -373,7 +403,7 @@ bool EpubReaderTranslationActivity::callGeminiApi(const std::string& apiKey) {
   auto part = contents.add<JsonObject>();
   auto parts = part["parts"].to<JsonArray>();
   auto textPart = parts.add<JsonObject>();
-  const uint8_t target = SETTINGS.translateTo < CrossPointSettings::TRANSLATE_TO_COUNT ? SETTINGS.translateTo : 0;
+  target = resolveTranslateTarget(sourceText);
   textPart["text"] = std::string("Translate the following text to ") + TRANSLATE_TO_PROMPT_NAMES[target] +
                      ". Return only the translation, no commentary.\n\n" + sourceText;
 
@@ -455,7 +485,7 @@ void EpubReaderTranslationActivity::onWifiComplete(bool success) {
     // Chinese output needs characters the built-in CJK subset lacks: bring the SD companion in, as
     // Home does for a Chinese title. Leaving restarts to the reader, which reloads its own fonts.
     CjkScript script = sdFontSystem.uiCjkScriptFor(translatedText.c_str());
-    if (script != CjkScript::None && SETTINGS.translateTo == CrossPointSettings::TRANSLATE_TO_ZH_TW) {
+    if (script != CjkScript::None && target == CrossPointSettings::TRANSLATE_TO_ZH_TW) {
       script = CjkScript::TraditionalChinese;
     }
     sdFontSystem.setUiCjkNeeded(renderer, script);

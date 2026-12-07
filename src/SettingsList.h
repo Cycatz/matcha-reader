@@ -516,7 +516,7 @@ inline const std::vector<SettingInfo>& settingsBaseList() {
               StrId::STR_TRANSLATE_TO, &CrossPointSettings::translateTo,
               {StrId::STR_TRANSLATE_TO_ENGLISH, StrId::STR_TRANSLATE_TO_ZH_TW, StrId::STR_TRANSLATE_TO_ZH_CN,
                StrId::STR_TRANSLATE_TO_JAPANESE, StrId::STR_TRANSLATE_TO_FRENCH, StrId::STR_TRANSLATE_TO_GERMAN,
-               StrId::STR_TRANSLATE_TO_SPANISH},
+               StrId::STR_TRANSLATE_TO_SPANISH, StrId::STR_TRANSLATE_TO_AUTO},
               "translateLanguage", StrId::STR_CAT_READER),
       // --- Controls ---
       // Front buttons first, then the side buttons, then the touch equivalents. The Shortcuts

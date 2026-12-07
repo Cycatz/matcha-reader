@@ -49,7 +49,7 @@ struct ReaderFacts {
   std::function<void(const RecordSink& add)> tocTitles;
 };
 
-// Replaces the saved context with `facts`, the book's highlights and the saved
+// Replaces the saved context with `facts`, the book's highlights (newest first) and the saved
 // words of the book's language (newest first).
 void saveContext(const ReaderFacts& facts);
 

@@ -20,7 +20,8 @@ constexpr size_t VOCAB_TAIL_BYTES = 8192;
 void saveHighlights() {
   RecordWriter writer(GROUP_HIGHLIGHTS);
   std::string text;
-  for (size_t i = 0; i < CLIPPINGS.clippingCount(); i++) {
+  // Newest first: when the budget runs out, the oldest highlights are the ones left out.
+  for (size_t i = CLIPPINGS.clippingCount(); i-- > 0;) {
     if (CLIPPINGS.readClippingText(i, text) && !text.empty() && !writer.add(text)) break;
   }
 }

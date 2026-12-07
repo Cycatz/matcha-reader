@@ -122,7 +122,7 @@ The request body is JSON, `Content-Type: application/json`, plus the configured 
 |---|---|---|
 | `selection` | `selected_text` | The selection, when Ask AI was opened on one. |
 | `page` | `page_text` | The text of the page on screen. |
-| `highlights` | `highlights` | Clippings saved in this book, in book order. |
+| `highlights` | `highlights` | Clippings saved in this book, newest first. |
 | `vocab` | `vocab` | Words saved with sentence mining in the book's language, newest first, as `word (reading)`. |
 | `previous_pages` | `previous_pages` | Earlier pages of the current chapter, nearest first, up to 12. |
 | `toc` | `book.toc` | Chapter titles. |

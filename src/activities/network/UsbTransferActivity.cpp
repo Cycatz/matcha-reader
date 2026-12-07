@@ -25,6 +25,9 @@ namespace {
 constexpr unsigned long FRAME_GAP_RESET_MS = 500;
 constexpr unsigned long PROGRESS_REFRESH_MS = 2000;
 constexpr unsigned long READ_BUDGET_MS = 30;
+// Inside a frame the next USB packet is microseconds away. Waiting for it beats leaving the loop:
+// the full FIFO would hold the host back for a whole main-loop pass per 64 bytes.
+constexpr unsigned long PACKET_WAIT_US = 2000;
 
 // The SD card through HalStorage.
 class HalFileStore final : public usbtransfer::FileStore {
@@ -80,7 +83,8 @@ class SerialSink final : public usbtransfer::FrameSink {
 }  // namespace
 
 // Everything the transfer needs, allocated once on entry: the frame buffer (one 4 KB chunk)
-// and the session's reply buffer. Nothing grows with file size.
+// and the session's reply buffer. Nothing grows with file size. The host waits for each reply
+// before it sends the next frame, so one frame buffer is enough.
 struct UsbTransferActivity::Link {
   HalUsbSerial port;
   HalFileStore store;
@@ -109,13 +113,6 @@ void UsbTransferActivity::onEnter() {
     return;
   }
   LOG_INF("USBX", "USB Transfer open; muting serial log");
-  if (!link->port.ok()) {
-    link.reset();
-    LOG_ERR("USBX", "OOM: USB serial RX buffer");
-    linkFailed = true;
-    requestUpdate();
-    return;
-  }
   requestUpdate();
 }
 
@@ -137,9 +134,14 @@ void UsbTransferActivity::loop() {
 
   uint8_t chunk[128];
   const unsigned long start = millis();
+  unsigned long lastByteUs = micros();
   while (millis() - start < READ_BUDGET_MS) {
     const size_t n = link->port.read(chunk, sizeof(chunk));
-    if (n == 0) break;
+    if (n == 0) {
+      if (!link->parser.midFrame() || micros() - lastByteUs > PACKET_WAIT_US) break;
+      continue;
+    }
+    lastByteUs = micros();
     link->lastByteMs = millis();
     for (size_t off = 0; off < n;) {
       size_t used = 0;

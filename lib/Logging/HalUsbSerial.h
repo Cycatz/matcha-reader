@@ -17,6 +17,7 @@
 
 // The serial port as a raw byte pipe for another protocol. While an object exists, log lines and
 // main.cpp's serial commands stay off the port; the destructor gives it back. One at a time.
+// Nothing is allocated.
 class HalUsbSerial final {
  public:
   HalUsbSerial();
@@ -24,13 +25,8 @@ class HalUsbSerial final {
   HalUsbSerial(const HalUsbSerial&) = delete;
   HalUsbSerial& operator=(const HalUsbSerial&) = delete;
 
-  // False when the port could not be taken over; the destructor still restores it.
-  bool ok() const { return ok_; }
   // Copies up to cap received bytes; never blocks. 0 when nothing is waiting.
   size_t read(uint8_t* buf, size_t cap);
   // Queues a reply. A short write means the host stopped reading; it repeats its request.
   size_t write(const uint8_t* data, size_t len);
-
- private:
-  bool ok_ = false;
 };

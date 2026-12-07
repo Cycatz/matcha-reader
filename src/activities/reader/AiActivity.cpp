@@ -8,6 +8,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <ResumableFetch.h>
 #include <SdSystemDir.h>
 #include <SecureHttpClient.h>
 #include <WiFi.h>
@@ -328,9 +329,14 @@ bool AiActivity::downloadImage() {
     return false;
   }
   if (!tlsHeapOk()) return false;
-  const auto result =
-      HttpDownloader::downloadToFile(ai::resolveUrl(AI_SETTINGS.baseUrl, reply.url), imagePath(), nullptr, nullptr,
-                                     "", "", AI_SETTINGS.headers.toPairs());
+  // The headers can hold an API key: they go only to the AI server's own origin, never to an
+  // image on another host.
+  const std::string url = ai::resolveUrl(AI_SETTINGS.baseUrl, reply.url);
+  const std::string origin = freeink::fetchOrigin(AI_SETTINGS.baseUrl);
+  const bool sameOrigin = !origin.empty() && freeink::fetchOrigin(url) == origin;
+  const auto result = HttpDownloader::downloadToFile(
+      url, imagePath(), nullptr, nullptr, "", "",
+      sameOrigin ? AI_SETTINGS.headers.toPairs() : std::vector<HttpDownloader::Header>{});
   if (result != HttpDownloader::OK) {
     LOG_ERR("AI", "Image download failed (%d)", static_cast<int>(result));
     errorMessage = tr(STR_AI_IMAGE_FAILED);

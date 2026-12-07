@@ -154,6 +154,23 @@ void SdCardFontSystem::ensureLoaded(GfxRenderer& renderer) {
   }
 }
 
+void SdCardFontSystem::rediscover() {
+  registry_.discover();
+  cjkFamilyNames_.clear();
+  cjkFamilyNamesKnown_ = false;
+  failedChosenFamily_.clear();
+}
+
+const std::vector<std::string>& SdCardFontSystem::cjkFamilyNames() {
+  if (!cjkFamilyNamesKnown_) {
+    for (const auto& fam : registry_.getFamilies()) {
+      if (looksCjk(fam)) cjkFamilyNames_.push_back(fam.name);
+    }
+    cjkFamilyNamesKnown_ = true;
+  }
+  return cjkFamilyNames_;
+}
+
 bool SdCardFontSystem::looksCjk(const SdCardFontFamilyInfo& family) {
   if (isBuiltinCjkExtension(family.name)) return true;
   if (family.vector || family.files.empty()) return false;
@@ -245,7 +262,7 @@ void SdCardFontSystem::ensureSelectedLoaded(GfxRenderer& renderer) {
   const bool registryWasDirty = registryDirty_.exchange(false, std::memory_order_acquire);
   if (registryWasDirty) {
     LOG_DBG("SDFS", "Registry dirty — re-discovering fonts");
-    registry_.discover();
+    rediscover();
   }
 
   // A hidden CJK extension family must never be the SELECTED reader font: it is
@@ -1017,7 +1034,7 @@ void SdCardFontSystem::ensureCjkFallback(GfxRenderer& renderer, const uint8_t po
   // The family the user picked as Chinese Fallback Font goes first. If it does not load or lacks
   // CJK or Latin, the loop below moves on to the Auto order.
   const SdCardFontFamilyInfo* chosen = nullptr;
-  if (SETTINGS.cjkFallbackFamilyName[0] != '\0') {
+  if (SETTINGS.cjkFallbackFamilyName[0] != '\0' && failedChosenFamily_ != SETTINGS.cjkFallbackFamilyName) {
     for (const auto& fam : registry_.getFamilies()) {
       if (fam.name != selected && fam.name == SETTINGS.cjkFallbackFamilyName) chosen = &fam;
     }
@@ -1086,6 +1103,7 @@ void SdCardFontSystem::ensureCjkFallback(GfxRenderer& renderer, const uint8_t po
       return;
     }
     // Loaded fine but doesn't cover both scripts -- not a useful companion.
+    if (fam == chosen) failedChosenFamily_ = fam->name;
     fallbackManager_.unloadAll(renderer);
   }
 
@@ -1136,10 +1154,12 @@ CjkScript SdCardFontSystem::activeCjkScript() const {
 }
 
 void SdCardFontSystem::reloadCjkFallback(GfxRenderer& renderer) {
-  if (!fallbackManager_.currentFamilyName().empty()) {
-    fallbackManager_.unloadAll(renderer);
-    setupUiFallbacks(renderer);  // unloadAll() cleared the selected family's UI registrations too
-  }
+  failedChosenFamily_.clear();
+  // No companion loaded: nothing on screen needs one, and the next screen that does picks with
+  // the new setting.
+  if (fallbackManager_.currentFamilyName().empty()) return;
+  fallbackManager_.unloadAll(renderer);
+  setupUiFallbacks(renderer);  // unloadAll() cleared the selected family's UI registrations too
   ensureCjkFallback(renderer, SETTINGS.fontPointSize);
   updateGlobalFallback(renderer);
 }

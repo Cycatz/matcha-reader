@@ -153,8 +153,6 @@ FontInstaller::Error FontInstaller::deleteFamily(const char* familyName) {
   return Error::OK;
 }
 
-void FontInstaller::refreshRegistry() { registry_.discover(); }
-
 bool FontInstaller::isFamilyInstalled(const char* familyName) const {
   return registry_.findFamily(familyName) != nullptr;
 }

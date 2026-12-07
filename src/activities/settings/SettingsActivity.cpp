@@ -535,11 +535,10 @@ void SettingsActivity::toggleSelectedSetting() {
         options.emplace_back(tr(STR_AUTO_VALUE));
         names.emplace_back();
         int current = 0;
-        for (const auto& fam : sdFontSystem.registry().getFamilies()) {
-          if (!SdCardFontSystem::looksCjk(fam)) continue;
-          if (fam.name == SETTINGS.cjkFallbackFamilyName) current = static_cast<int>(options.size());
-          options.push_back(fam.name);
-          names.push_back(fam.name);
+        for (const auto& name : sdFontSystem.cjkFamilyNames()) {
+          if (name == SETTINGS.cjkFallbackFamilyName) current = static_cast<int>(options.size());
+          options.push_back(name);
+          names.push_back(name);
         }
         optionPopup.show(StrId::STR_CJK_FALLBACK_FONT, std::move(options), current, [this, names](const int idx) {
           if (idx < 0 || idx >= static_cast<int>(names.size())) return;

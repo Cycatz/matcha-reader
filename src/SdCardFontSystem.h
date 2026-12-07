@@ -37,9 +37,11 @@ class SdCardFontSystem {
   void begin(GfxRenderer& renderer, const EpdFontFamily& small, const EpdFontFamily& ui10, const EpdFontFamily& ui12);
 
   /// True when the family can be the UI font: a .cpfont family with the 8, 10 and 12 pt cuts.
-  // True for a family that can stand in for CJK text: a Noto CJK cut, or a .cpfont family whose
-  // smallest file is at least 1 MB (a Latin cut is a few hundred KB). Reads the card: cold paths only.
-  static bool looksCjk(const SdCardFontFamilyInfo& family);
+  // Families the Chinese Fallback Font picker lists: a Noto CJK cut, or a .cpfont family whose
+  // smallest file is at least 1 MB. That size test is a heuristic (a Latin cut is a few hundred
+  // KB, a CJK one several MB); a family that turns out to lack CJK is skipped when it loads.
+  // Opens one file per family on the first call after each font scan, then answers from memory.
+  const std::vector<std::string>& cjkFamilyNames();
   static bool supportsUiFont(const SdCardFontFamilyInfo& family);
   /// Bind the UI fonts to an installed family, or to the built-ins (empty name). A family's
   /// missing glyphs come from the built-in UI font of the same size. Returns false on failure,
@@ -209,10 +211,11 @@ class SdCardFontSystem {
   /// If the registry is dirty, re-scan the SD card now and clear the flag.
   /// Used by the web UI so uploaded/deleted fonts appear in the list
   /// without waiting for the reader activity to run ensureLoaded().
+  /// Re-scan the card now and forget what was learned about the old files (font downloads).
+  void rediscover();
+
   void refreshIfDirty() {
-    if (registryDirty_.exchange(false, std::memory_order_acquire)) {
-      registry_.discover();
-    }
+    if (registryDirty_.exchange(false, std::memory_order_acquire)) rediscover();
   }
 
  private:
@@ -360,6 +363,12 @@ class SdCardFontSystem {
   };
   UiMapping lookupUiPrevious_[3];
   std::atomic<bool> registryDirty_{false};
+  static bool looksCjk(const SdCardFontFamilyInfo& family);
+  std::vector<std::string> cjkFamilyNames_;
+  bool cjkFamilyNamesKnown_ = false;
+  // The Chinese Fallback Font family that loaded but lacked CJK or Latin. Skipped until the
+  // setting changes or the fonts are scanned again, so each book open does not load it again.
+  std::string failedChosenFamily_;
 
 #if CROSSPOINT_VECTOR_FONTS
   // One style source file. SMALL files are read fully into `bytes` (resident,

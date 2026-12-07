@@ -419,7 +419,7 @@ any profile of **Settings → Reader → Text Settings**.
     [3.1.2](#312-dashboard-theme)). Buttons only.
 
 - **UI Font**: The font of the menus and other screens outside the book. **Default** is the built-in font. The list also shows the font families on the SD card that have 8, 10 and 12 pt sizes. Characters the chosen font lacks come from the built-in fonts. A family without a bold cut shows bold text as regular.
-- **Chinese Fallback Font**: The font that draws Chinese, Japanese and Korean characters the current font lacks, in books and in menus. **Auto** pairs a book with a Noto CJK font in the reading font's style (serif or sans), and uses Noto Sans for menus. The list also shows the CJK font families on the SD card. If the chosen family does not load, the reader falls back to Auto.
+- **Chinese Fallback Font**: The font that draws Chinese, Japanese and Korean characters the current font lacks, in books and in menus. **Auto** pairs a book with a Noto CJK font in the reading font's style (serif or sans), and uses Noto Sans for menus. The list also shows the CJK font families on the SD card. The list guesses CJK families from their file size. If the chosen family does not load, the reader falls back to Auto; if it loads but has no CJK characters, the reader skips it until you change the setting or add fonts.
 
 - **Sunlight Fading Fix** (off by default): Fixes text fading in direct sunlight on some X4 screens. Not shown on
   touch devices, the X4 Pro or the X4 Classic.

@@ -9,7 +9,6 @@
 #include <Logging.h>
 #include <SdSystemDir.h>
 #include <SecureHttpClient.h>
-#include <Utf8.h>
 #include <WiFi.h>
 #include <esp_crt_bundle.h>
 
@@ -25,6 +24,7 @@
 #include "components/DictionaryPanel.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/CjkScript.h"
 
 namespace {
 
@@ -70,33 +70,17 @@ constexpr const char* TRANSLATE_TO_PROMPT_NAMES[] = {
 static_assert(std::size(TRANSLATE_TO_PROMPT_NAMES) == CrossPointSettings::TRANSLATE_TO_AUTO,
               "one prompt name per fixed TRANSLATE_TO value; Auto resolves to one of them");
 
-// Auto: a Chinese page (mostly Han, no kana) goes to English; Japanese (any real amount of kana) and
-// everything else go to Traditional Chinese (Taiwan).
+// Auto: a Chinese page (simplified or traditional) goes to English; everything else (Japanese,
+// Latin, Hangul, a page of digits) goes to Traditional Chinese (Taiwan). The script is read the way
+// the reader reads an untagged book's.
 uint8_t resolveTranslateTarget(const std::string& text) {
   const uint8_t setting = SETTINGS.translateTo;
   if (setting < CrossPointSettings::TRANSLATE_TO_AUTO) return setting;
   if (setting != CrossPointSettings::TRANSLATE_TO_AUTO) return CrossPointSettings::TRANSLATE_TO_ENGLISH;
-  size_t cjk = 0;
-  size_t kana = 0;
-  size_t letters = 0;
-  const auto* p = reinterpret_cast<const unsigned char*>(text.c_str());
-  while (*p) {
-    const uint32_t cp = utf8NextCodepoint(&p);
-    const bool isCjk = (cp >= 0x3040 && cp <= 0x30FF) || (cp >= 0x3400 && cp <= 0x9FFF) ||
-                       (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0x20000 && cp <= 0x2FFFF);
-    if (isCjk) {
-      cjk++;
-      if (cp >= 0x3040 && cp <= 0x30FF) kana++;
-      letters++;
-    } else if ((cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z') || (cp >= 0xC0 && cp < 0x2000)) {
-      letters++;
-    }
-  }
-  // A Latin word is several letters but one CJK character is a word: weigh CJK up. Japanese prose is
-  // a large share kana; Chinese has none, so a tenth of the CJK characters marks Japanese.
-  const bool mostlyCjk = cjk * 4 >= letters - cjk;
-  const bool japanese = kana * 10 >= cjk && kana > 0;
-  return mostlyCjk && !japanese ? CrossPointSettings::TRANSLATE_TO_ENGLISH : CrossPointSettings::TRANSLATE_TO_ZH_TW;
+  cjk::ScriptSniff sniff;
+  sniff.feed(reinterpret_cast<const uint8_t*>(text.data()), text.size());
+  return cjk::isChinese(sniff.verdict()) ? CrossPointSettings::TRANSLATE_TO_ENGLISH
+                                         : CrossPointSettings::TRANSLATE_TO_ZH_TW;
 }
 // The page behind the panel, kept across the full-screen Wi-Fi list and a silent restart.
 static std::string backgroundPath() { return sdsystem::path("translate_bg.bin"); }

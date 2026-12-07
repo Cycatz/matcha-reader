@@ -150,7 +150,7 @@ With the Dashboard theme the reader's status bar also looks like CrossInk's. Wit
 
 These stats use CrossInk's own files, so stats CrossInk recorded on the same card show up. They are separate from Insights and are not synced. See [Guide §3.1.2](USER_GUIDE.md#312-dashboard-theme).
 
-The interface font is [Inter](https://rsms.me/inter/) in every theme, as in CrossInk. Settings → Display → UI Font can switch it to an SD font family that has 8, 10 and 12 pt sizes. Settings → Display → Chinese Fallback Font picks the CJK font for characters the current font lacks.
+The interface font is [Inter](https://rsms.me/inter/) in every theme, as in CrossInk. Settings → Display → UI Font can switch it to an SD font family that has 8, 10 and 12 pt sizes. Settings → Display → UI Font Size (Small, Medium, Large) makes the menu and browser text bigger; with an SD UI font, Medium and Large also need its 14 or 16 pt file. Settings → Display → Chinese Fallback Font picks the CJK font for characters the current font lacks.
 
 ### Also in this fork
 

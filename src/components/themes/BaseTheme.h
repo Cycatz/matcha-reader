@@ -269,6 +269,11 @@ class BaseTheme {
   // wrapping to two lines rather than overflowing when it's too wide to fit.
   static void drawHintLabel(const GfxRenderer& renderer, int fontId, const char* label, int x, int boxWidth, int boxTop,
                             int boxHeight);
+  // Above the Small UI Font Size: draws a label a little too wide for its box smaller, centred in
+  // [x, x + boxWidth) on the baseline it would have unshrunk at top y. False (nothing drawn) at Small
+  // or when it would need less than 75 %.
+  static bool drawShrunkLabel(const GfxRenderer& renderer, int fontId, const char* label, int x, int boxWidth, int y,
+                              int maxWidth);
   virtual void drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const;
   // Menu row height as DRAWN by drawButtonMenu. HomeActivity builds its touch
   // grid from this, so hit bands always match the visuals (RoundedRaff derives

@@ -18,6 +18,7 @@
 
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
+#include "SdCardFontSystem.h"
 #include "components/CoverGridHomeUi.h"
 #include "components/icons/cover.h"
 #include "components/themes/BaseTheme.h"
@@ -90,16 +91,40 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
   metricsValid = false;
 }
 
+namespace {
+// Each UI Font Size step adds 2 pt to the UI fonts: about 5 px of line height at 150 DPI. Grow
+// the rows and bands that hold UI text by that much per line. The reader status bar keeps its
+// Small size, so its metrics stay.
+constexpr int kLineGrowthPerStep = 6;  // px per step for one line of text, with a pixel to spare
+
+void growForUiFontSize(ThemeMetrics& m, const int steps) {
+  if (steps <= 0) return;
+  constexpr int kLine = kLineGrowthPerStep;
+  m.batteryBarHeight += 5 * steps;
+  m.headerHeight += kLine * steps;
+  m.listRowHeight += kLine * steps;
+  m.listWithSubtitleRowHeight += 2 * kLine * steps;
+  m.menuRowHeight += kLine * steps;
+  m.tabBarHeight += kLine * steps;
+  m.coverGridTabBarHeight += kLine * steps;
+  if (m.buttonHintsHeight > 0) m.buttonHintsHeight += 5 * steps;
+}
+}  // namespace
+
 const ThemeMetrics& UITheme::getMetrics() const {
   // hasTouch() can flip once touch init completes after static construction, so the
   // cached copy is refreshed when the flag differs instead of copying the struct per call.
+  // The UI Font Size is the one the fonts are bound at (see SdCardFontSystem::uiFontSize()).
   const bool touch = gpio.hasTouch();
-  if (!metricsValid || touch != metricsForTouch) {
+  const uint8_t uiFontSize = sdFontSystem.uiFontSize();
+  if (!metricsValid || touch != metricsForTouch || uiFontSize != metricsUiFontSize) {
     adjustedMetrics = *currentMetrics;
     if (touch) {
       adjustedMetrics.buttonHintsHeight = 0;
     }
+    growForUiFontSize(adjustedMetrics, uiFontSize);
     metricsForTouch = touch;
+    metricsUiFontSize = uiFontSize;
     metricsValid = true;
   }
   return adjustedMetrics;
@@ -526,6 +551,10 @@ UIIcon UITheme::getFileIcon(const std::string& filename) {
   }
   return File;
 }
+
+int UITheme::uiLineGrowth() { return kLineGrowthPerStep * sdFontSystem.uiFontSize(); }
+
+int UITheme::statusBarFontId() { return sdFontSystem.uiFontSize() == 0 ? SMALL_FONT_ID : STATUS_BAR_FONT_ID; }
 
 int UITheme::getStatusBarHeight() {
   const ThemeMetrics metrics = UITheme::getInstance().getMetrics();

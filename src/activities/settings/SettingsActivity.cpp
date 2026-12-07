@@ -195,10 +195,11 @@ void SettingsActivity::rebuildSettings() {
 
   for (auto& setting : all) {
     if (!belongsHere(setting)) continue;
-    const bool isUiTheme = setting.nameId == StrId::STR_UI_THEME;
+    // UI Theme, UI Font, UI Font Size, then the Chinese fallback font.
+    const bool isUiFontSize = setting.valuePtr == &CrossPointSettings::uiFontSize;
+    if (isUiFontSize) settings.push_back(SettingInfo::Action(StrId::STR_UI_FONT, SettingAction::UiFont));
     settings.push_back(std::move(setting));
-    if (isUiTheme) {
-      settings.push_back(SettingInfo::Action(StrId::STR_UI_FONT, SettingAction::UiFont));
+    if (isUiFontSize) {
       settings.push_back(SettingInfo::Action(StrId::STR_CJK_FALLBACK_FONT, SettingAction::CjkFallbackFont));
     }
   }
@@ -291,10 +292,22 @@ void SettingsActivity::activateIndex(const int index) {
 }
 
 void SettingsActivity::applyUiSettingChange(uint8_t CrossPointSettings::* valuePtr) {
-  // Theme changes take effect immediately, on this screen — reload the theme
+  // Theme and UI Font Size changes take effect immediately, on this screen — reload the theme
   // and re-derive the app's tokens so the very next repaint is in the new look.
-  if (valuePtr != &CrossPointSettings::uiTheme) {
+  if (valuePtr != &CrossPointSettings::uiTheme && valuePtr != &CrossPointSettings::uiFontSize) {
     return;
+  }
+  if (valuePtr == &CrossPointSettings::uiFontSize) {
+    bool applied;
+    {
+      RenderLock lock;
+      applied = sdFontSystem.applyUiFont(renderer, SETTINGS.uiFontFamilyName);
+    }
+    // The UI font lacks a cut this size needs: the built-in UI font draws it instead.
+    if (!applied) {
+      const char* const errorOptions[] = {tr(STR_OK_BUTTON)};
+      optionPopup.showMessage("", tr(STR_UI_FONT_LOAD_FAILED), errorOptions, 1, 0, nullptr);
+    }
   }
   UITheme::getInstance().reload();
   // Re-derive the shared tokens for the new look; the gate stays closed until
@@ -493,7 +506,7 @@ void SettingsActivity::toggleSelectedSetting() {
         names.emplace_back();
         int current = 0;
         for (const auto& fam : families) {
-          if (!SdCardFontSystem::supportsUiFont(fam)) continue;
+          if (!SdCardFontSystem::supportsUiFont(fam, SETTINGS.uiFontSize)) continue;
           if (fam.name == sdFontSystem.activeUiFontName()) current = static_cast<int>(options.size());
           options.push_back(fam.name);
           names.push_back(fam.name);

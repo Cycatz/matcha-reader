@@ -49,6 +49,9 @@ ruby -rdigest -e 'puts [
 # SMALL_FONT_ID keeps the id of the font it replaced: these sizes are now scaled faces (FaceScale).
 echo "#define SMALL_FONT_ID (1465627787)"
 
+# STATUS_BAR_FONT_ID has no file of its own: the reader status bar's 8 pt UI font above the Small UI size.
+echo "#define STATUS_BAR_FONT_ID (1188034567)"
+
 FONT_ID_NAMES=(
   NOTOSERIF_12_FONT_ID
   NOTOSERIF_14_FONT_ID
@@ -57,6 +60,7 @@ FONT_ID_NAMES=(
   UI_10_FONT_ID
   UI_12_FONT_ID
   SMALL_FONT_ID
+  STATUS_BAR_FONT_ID
 )
 
 echo ""

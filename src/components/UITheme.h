@@ -98,6 +98,11 @@ class UITheme {
 
   static UIIcon getFileIcon(const std::string& filename);
   static int getStatusBarHeight();
+  // Font of the reader status bar's text: the Small UI size at every UI Font Size.
+  static int statusBarFontId();
+  // Pixels a row grows per line of UI text at the bound UI Font Size (0 at Small). For theme code
+  // that sizes rows from its own constexpr metrics rather than getMetrics().
+  static int uiLineGrowth();
   static int getProgressBarHeight();
 
  private:
@@ -107,6 +112,7 @@ class UITheme {
   mutable ThemeMetrics adjustedMetrics;
   mutable bool metricsValid = false;
   mutable bool metricsForTouch = false;
+  mutable uint8_t metricsUiFontSize = 0;
 };
 
 // Helper macro to access current theme

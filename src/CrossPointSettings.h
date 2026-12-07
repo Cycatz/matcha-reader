@@ -537,6 +537,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   char sdFontFamilyName[32] = "";
   // SD card family for menus and other UI text (empty = the built-in UI font)
   char uiFontFamilyName[32] = "";
+  // Size of the menu and list text: Small draws the UI roles at 8/10/12 pt, Medium at 10/12/14,
+  // Large at 12/14/16. The reader status bar stays at the Small size.
+  enum UI_FONT_SIZE { UI_FONT_SMALL = 0, UI_FONT_MEDIUM = 1, UI_FONT_LARGE = 2, UI_FONT_SIZE_COUNT };
+  uint8_t uiFontSize = UI_FONT_SMALL;
   // SD family that draws CJK text the reading font lacks (empty = Auto: books pair the reading
   // font's style, menus use Noto Sans).
   char cjkFallbackFamilyName[32] = "";

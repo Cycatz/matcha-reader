@@ -2940,6 +2940,8 @@ bool EpubReaderActivity::backgroundBuildWanted() const {
 
 // TODO: Failure handling
 void EpubReaderActivity::render(RenderLock&& lock) {
+  // Every page and gray-plane pass runs inside render(); menus drawn elsewhere keep normal text.
+  const GfxRenderer::TextDarknessScope darkness(renderer, SETTINGS.textDarkness);
   // Presses from here on are what the speculative tail gives way to (nextTurnAlreadyRequested,
   // the image warm). Sampled at the START: a menu press made while this page was still
   // refreshing came before the tail began, and the tail then warmed the next page for seconds

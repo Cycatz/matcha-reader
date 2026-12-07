@@ -32,7 +32,10 @@ constexpr StrId LAYOUT_ROW_NAME_IDS[] = {
     StrId::STR_SCREEN_MARGIN, StrId::STR_BOOK_CSS_MARGINS,      StrId::STR_TATEGAKI};
 // Only Focus Reading shows in the preview; the other Style rows say so in their label.
 constexpr StrId STYLE_ROW_NAME_IDS[] = {StrId::STR_FOCUS_READING, StrId::STR_HYPHENATION_NO_PREVIEW,
-                                        StrId::STR_EMBEDDED_STYLE_NO_PREVIEW, StrId::STR_TEXT_AA_NO_PREVIEW};
+                                        StrId::STR_EMBEDDED_STYLE_NO_PREVIEW, StrId::STR_TEXT_AA_NO_PREVIEW,
+                                        StrId::STR_TEXT_DARKNESS_NO_PREVIEW};
+// Indexed by SETTINGS.textDarkness.
+constexpr StrId TEXT_DARKNESS_IDS[] = {StrId::STR_NORMAL, StrId::STR_DARK, StrId::STR_DARKER};
 
 // Position of the active family within the DISPLAYED list. The list hides the JP
 // extension families, so a registry index is not a list index -- match by name.
@@ -331,7 +334,12 @@ void TextSettingsActivity::buildScreen(UiScreen& screen) {
       rowItems_[i].toggle = layoutRowIsSwitch(layoutRow, checked);
       if (!rowItems_[i].toggle) rowValues_[i] = layoutValueText(layoutRow);
     } else {
-      rowItems_[i].toggle = styleRowIsSwitch(static_cast<int>(styleRowAt(i - LAYOUT_FIRST_ROW - layoutCount)), checked);
+      const StyleRow styleRow = styleRowAt(i - LAYOUT_FIRST_ROW - layoutCount);
+      rowItems_[i].toggle = styleRowIsSwitch(static_cast<int>(styleRow), checked);
+      if (styleRow == StyleRow::TextDarkness) {
+        const uint8_t v = SETTINGS.textDarkness;
+        rowValues_[i] = I18N.get(TEXT_DARKNESS_IDS[v < std::size(TEXT_DARKNESS_IDS) ? v : 0]);
+      }
     }
     if (rowItems_[i].toggle) rowItems_[i].toggleChecked = checked;
     rowItems_[i].value = rowValues_[i].empty() ? nullptr : rowValues_[i].c_str();
@@ -361,7 +369,10 @@ void TextSettingsActivity::buildScreen(UiScreen& screen) {
 const char* TextSettingsActivity::confirmLabelText() const {
   const int index = nav.selected;
   const int layoutCount = visibleLayoutRows(nullptr);
-  if (index >= LAYOUT_FIRST_ROW + layoutCount) return tr(STR_TOGGLE);
+  if (index >= LAYOUT_FIRST_ROW + layoutCount) {
+    return styleRowAt(index - LAYOUT_FIRST_ROW - layoutCount) == StyleRow::TextDarkness ? tr(STR_SELECT)
+                                                                                        : tr(STR_TOGGLE);
+  }
   if (index >= LAYOUT_FIRST_ROW) {
     // The two booleans toggle in place; every other row opens a picker.
     const LayoutRow row = layoutRowAt(index - LAYOUT_FIRST_ROW);
@@ -612,6 +623,10 @@ void TextSettingsActivity::confirmStyleRow(int row) {
     case StyleRow::AntiAliasing:
       SETTINGS.textAntiAliasing = !SETTINGS.textAntiAliasing;
       break;
+    case StyleRow::TextDarkness:
+      optionPopup_.show(StrId::STR_TEXT_DARKNESS, TEXT_DARKNESS_IDS, static_cast<int>(std::size(TEXT_DARKNESS_IDS)),
+                        SETTINGS.textDarkness, [](int idx) { SETTINGS.textDarkness = static_cast<uint8_t>(idx); });
+      break;
 
     default:
       return;
@@ -657,6 +672,6 @@ TextSettingsActivity::LayoutRow TextSettingsActivity::layoutRowAt(const int visi
 }
 
 TextSettingsActivity::StyleRow TextSettingsActivity::styleRowAt(const int visibleIndex) const {
-  if (!cjkBook_) return static_cast<StyleRow>(visibleIndex);
-  return visibleIndex == 0 ? StyleRow::EmbeddedStyle : StyleRow::AntiAliasing;
+  // CJK books skip FocusReading and Hyphenation, the first two rows.
+  return static_cast<StyleRow>(cjkBook_ ? visibleIndex + 2 : visibleIndex);
 }

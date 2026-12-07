@@ -33,7 +33,7 @@ Look up any word on the page, in vertical or horizontal text. In Japanese and Ch
 
 **Sentence mining.** Save a word with its sentence to a CSV per language that Anki imports as is. See [Guide §6.1](USER_GUIDE.md#sentence-mining).
 
-**Page translation.** Translates the page to English with Gemini, in the same panel. Needs Wi-Fi and your own API key. See [Guide §6.2](USER_GUIDE.md#62-page-translation).
+**Page translation.** Translates the page with Gemini, in the same panel, to English or another language set in **Translate To** (Traditional Chinese for Taiwan, Simplified Chinese, Japanese, Korean, French, German or Spanish). Needs Wi-Fi and your own API key. See [Guide §6.2](USER_GUIDE.md#62-page-translation).
 
 **Ask AI.** Sends the page, a selection and other context to an AI server you run, and shows its answer in the panel, full screen, as a popup or as a picture. The server defines the actions. See [Guide §6.2.1](USER_GUIDE.md#621-ask-ai) and [docs/ai-protocol.md](docs/ai-protocol.md).
 
@@ -153,6 +153,8 @@ The interface font is [Inter](https://rsms.me/inter/) in every theme, as in Cros
 ### Also in this fork
 
 - Clippings and highlights work in vertical text too
+- Text Darkness (Normal, Dark, Darker) for anti-aliased text, from CrossInk
+- USB Transfer: send books, fonts and folders over the USB cable, no Wi-Fi needed
 - Translate the selected text from the touch selection bar
 - Ask your own AI server about the selected text from the touch selection bar
 - Optimize EPUB on upload: splits single-file novels into chapters and fits images to the screen
@@ -160,7 +162,7 @@ The interface font is [Inter](https://rsms.me/inter/) in every theme, as in Cros
 
 ## Setup
 
-Files go onto the SD card with a card reader or over Wi-Fi from the device's **File Transfer** screen.
+Files go onto the SD card with a card reader, over Wi-Fi from the device's **File Transfer** screen, or over the USB cable with **File Transfer → USB Transfer** and [`tools/usb_transfer/send_to_reader.py`](tools/usb_transfer/send_to_reader.py) (see [Guide §3.5.2](USER_GUIDE.md#352-usb-transfer)).
 
 **1. Flash the firmware.**
 

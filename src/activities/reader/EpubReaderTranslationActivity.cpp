@@ -12,9 +12,12 @@
 #include <WiFi.h>
 #include <esp_crt_bundle.h>
 
+#include <iterator>
+
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "PanelTouch.h"
+#include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "WifiCredentialStore.h"
 #include "activities/network/WifiSelectionActivity.h"
@@ -52,6 +55,20 @@ constexpr uint32_t WIFI_STACK_RESERVE = 36000;
 constexpr uint32_t MIN_HEAP_FOR_WIFI_INIT = 70000;
 static std::string apiKeyPath() { return sdsystem::findUserFile("gemini.key"); }
 constexpr const char* GEMINI_MODEL = "gemini-3.8-flash";
+
+// Target language as the prompt names it, indexed by CrossPointSettings::TRANSLATE_TO.
+constexpr const char* TRANSLATE_TO_PROMPT_NAMES[] = {
+    "English",
+    "Traditional Chinese as written in Taiwan. Use Taiwan usage and vocabulary (台灣用語)",
+    "Simplified Chinese",
+    "Japanese",
+    "Korean",
+    "French",
+    "German",
+    "Spanish",
+};
+static_assert(std::size(TRANSLATE_TO_PROMPT_NAMES) == CrossPointSettings::TRANSLATE_TO_COUNT,
+              "one prompt name per TRANSLATE_TO value");
 // The page behind the panel, kept across the full-screen Wi-Fi list and a silent restart.
 static std::string backgroundPath() { return sdsystem::path("translate_bg.bin"); }
 // A saved network either answers within this or is out of range; the Wi-Fi list takes over then.
@@ -357,10 +374,9 @@ bool EpubReaderTranslationActivity::callGeminiApi(const std::string& apiKey) {
   auto part = contents.add<JsonObject>();
   auto parts = part["parts"].to<JsonArray>();
   auto textPart = parts.add<JsonObject>();
-  textPart["text"] = std::string(
-                         "Translate the following text to English. "
-                         "Return only the translation, no commentary.\n\n") +
-                     sourceText;
+  const uint8_t target = SETTINGS.translateTo < CrossPointSettings::TRANSLATE_TO_COUNT ? SETTINGS.translateTo : 0;
+  textPart["text"] = std::string("Translate the following text to ") + TRANSLATE_TO_PROMPT_NAMES[target] +
+                     ". Return only the translation, no commentary.\n\n" + sourceText;
 
   auto config = reqDoc["generationConfig"].to<JsonObject>();
   config["maxOutputTokens"] = 2048;
@@ -437,6 +453,13 @@ void EpubReaderTranslationActivity::onWifiComplete(bool success) {
 
   if (callGeminiApi(apiKey)) {
     RenderLock lock(*this);
+    // Chinese output needs characters the built-in CJK subset lacks: bring the SD companion in, as
+    // Home does for a Chinese title. Leaving restarts to the reader, which reloads its own fonts.
+    CjkScript script = sdFontSystem.uiCjkScriptFor(translatedText.c_str());
+    if (script != CjkScript::None && SETTINGS.translateTo == CrossPointSettings::TRANSLATE_TO_ZH_TW) {
+      script = CjkScript::TraditionalChinese;
+    }
+    sdFontSystem.setUiCjkNeeded(renderer, script);
     const auto body = DictionaryPanel::compute(renderer).body;
     textPages.layout(renderer, TRANSLATION_FONT_ID, translatedText, body.width, body.height);
     currentPage = 0;

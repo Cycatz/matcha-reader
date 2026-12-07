@@ -752,6 +752,9 @@ class EpubReaderActivity final : public ReaderActivity {
   void loadCachedBookmarks();
   void addBookmark();
   void updateBookmarkFlag();
+  bool runShortcut(ButtonShortcut shortcut) override;
+  void cycleFontFamily();
+  void showToast(StrId message);
 
   // Footnote navigation
   void navigateToHref(const std::string& href, bool savePosition = false);

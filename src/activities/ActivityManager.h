@@ -13,6 +13,7 @@
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
 #include "settings/SettingsSection.h"
+#include "util/ButtonShortcuts.h"
 #include "util/ScreenshotInfo.h"
 
 class Activity;  // forward declaration
@@ -104,6 +105,9 @@ class ActivityManager {
 
   // goTo... functions are convenient wrapper for replaceActivity()
   void goToFileTransfer();
+  // A File Transfer button shortcut: plain File Transfer opens the mode list, the others start
+  // straight in their mode.
+  void goToFileTransfer(ButtonShortcut shortcut);
   void goToReadingStats();
   void goToJoinNetwork();  // File Transfer straight into Join Network (post heap-defrag reboot)
   void goToUsbDrive();

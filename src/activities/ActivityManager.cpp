@@ -202,6 +202,7 @@ void ActivityManager::loop() {
         currentActivity = std::move(stackActivities.back());
         stackActivities.pop_back();
         LOG_DBG("ACT", "Popped from activity stack, new size = %zu", stackActivities.size());
+        mappedInput.setSideActionsActive(isReaderActivity());
         // Handle result if necessary
         if (currentActivity->resultHandler) {
           LOG_DBG("ACT", "Handling result for popped activity");
@@ -239,6 +240,8 @@ void ActivityManager::loop() {
         currentActivity = std::move(pendingActivity);
 
         lock.unlock();  // onEnter may acquire its own lock
+        // Before onEnter's first render: its button hints must already use this screen's mapping.
+        mappedInput.setSideActionsActive(isReaderActivity());
         currentActivity->onEnter();
         continue;
       }
@@ -274,6 +277,7 @@ void ActivityManager::loop() {
       currentActivity = std::move(pendingActivity);
 
       lock.unlock();  // onEnter may acquire its own lock
+      mappedInput.setSideActionsActive(isReaderActivity());
       currentActivity->onEnter();
 
       // onEnter may request another pending action, we will handle it in the next loop iteration
@@ -313,12 +317,37 @@ void ActivityManager::replaceActivity(std::unique_ptr<Activity>&& newActivity) {
   } else {
     // No current activity, safe to launch immediately
     currentActivity = std::move(newActivity);
+    mappedInput.setSideActionsActive(isReaderActivity());
     currentActivity->onEnter();
   }
 }
 
 void ActivityManager::goToFileTransfer() {
   auto activity = makeUniqueNoThrow<CrossPointWebServerActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("ACT", "Not enough memory to open File Transfer");
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+
+void ActivityManager::goToFileTransfer(const ButtonShortcut shortcut) {
+  int8_t mode = -1;
+  switch (shortcut) {
+    case ButtonShortcut::CalibreWireless:
+      mode = static_cast<int8_t>(NetworkMode::CONNECT_CALIBRE);
+      break;
+    case ButtonShortcut::JoinNetwork:
+      mode = static_cast<int8_t>(NetworkMode::JOIN_NETWORK);
+      break;
+    case ButtonShortcut::CreateHotspot:
+      mode = static_cast<int8_t>(NetworkMode::CREATE_HOTSPOT);
+      break;
+    default:
+      break;
+  }
+  auto activity =
+      makeUniqueNoThrow<CrossPointWebServerActivity>(renderer, mappedInput, /*startInJoinNetwork=*/false, mode);
   if (!activity) {
     LOG_ERR("ACT", "Not enough memory to open File Transfer");
     return;

@@ -17,7 +17,10 @@ namespace fui = freeink::ui;
 
 void MappedInputManager::update(const bool deferHomeButtonAction) const {
   remoteInput.reset();
+  shortcut = ButtonShortcut::None;
   gpio.update();
+  powerReleaseSwallowed = powerHoldConsumed && gpio.wasReleased(HalGPIO::BTN_POWER);
+  if (powerReleaseSwallowed || !gpio.isPressed(HalGPIO::BTN_POWER)) powerHoldConsumed = false;
   // Any front-button press, hold, or release restarts the ghost window that
   // sideReleaseAlone() enforces for custom side-button actions.
   if (gpio.isPressed(HalGPIO::BTN_BACK) || gpio.isPressed(HalGPIO::BTN_CONFIRM) || gpio.isPressed(HalGPIO::BTN_LEFT) ||
@@ -68,6 +71,10 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
         homeAction = HomeButtonAction::SyncClock;
         break;
       default:
+        // The CrossInk actions have no older handler of their own.
+        if (SETTINGS.shortPwrBtn >= CrossPointSettings::PWR_CHANGE_FONT) {
+          shortcut = button_shortcut::fromPowerAction(SETTINGS.shortPwrBtn);
+        }
         break;
     }
   }
@@ -98,12 +105,57 @@ uint16_t MappedInputManager::pressedRawButtons() const {
   return mask;
 }
 
-bool MappedInputManager::isNavDirectionSwapped() const {
-  // Touch boards always follow the rendered orientation; button-only boards keep the user toggle.
-  // Home and settings render in portrait, so neither path swaps them.
+// Touch boards always follow the rendered orientation; button-only boards follow the user's
+// settings. Home and settings render in portrait, so only the reader is ever affected.
+bool MappedInputManager::frontFollowsOrientation() const {
+  return gpio.hasTouch() || SETTINGS.frontButtonOrientationAware != CrossPointSettings::FRONT_ORIENTATION_AWARE_OFF;
+}
+
+bool MappedInputManager::sideFollowsOrientation() const {
+  return gpio.hasTouch() || SETTINGS.sideButtonOrientationAware != 0;
+}
+
+// All Buttons, upside down: the whole front row is read mirrored, so Back sits at the user's left
+// again and the row works as it does in portrait.
+bool MappedInputManager::frontMirrored() const {
+  return SETTINGS.frontButtonOrientationAware == CrossPointSettings::FRONT_ORIENTATION_AWARE_ALL_BUTTONS &&
+         renderer.getOrientation() == GfxRenderer::PortraitInverted;
+}
+
+bool MappedInputManager::sideDirectionSwapped() const {
   const auto orientation = renderer.getOrientation();
-  return (gpio.hasTouch() || SETTINGS.frontButtonFollowOrientation) &&
+  return sideFollowsOrientation() &&
          (orientation == GfxRenderer::PortraitInverted || orientation == GfxRenderer::LandscapeCounterClockwise);
+}
+
+bool MappedInputManager::isNavDirectionSwapped() const {
+  const auto orientation = renderer.getOrientation();
+  return frontFollowsOrientation() && !frontMirrored() &&
+         (orientation == GfxRenderer::PortraitInverted || orientation == GfxRenderer::LandscapeCounterClockwise);
+}
+
+// The hardware button for a logical front role (0 Back, 1 Confirm, 2 Left, 3 Right). In the reader
+// the reader-only remap wins while it is on.
+uint8_t MappedInputManager::frontHardware(const uint8_t role) const {
+  const bool reader = sideActionsActive && SETTINGS.readerFrontButtonsEnabled;
+  uint8_t hw = 0;
+  switch (role) {
+    case 0:
+      hw = reader ? SETTINGS.readerFrontButtonBack : SETTINGS.frontButtonBack;
+      break;
+    case 1:
+      hw = reader ? SETTINGS.readerFrontButtonConfirm : SETTINGS.frontButtonConfirm;
+      break;
+    case 2:
+      hw = reader ? SETTINGS.readerFrontButtonLeft : SETTINGS.frontButtonLeft;
+      break;
+    default:
+      hw = reader ? SETTINGS.readerFrontButtonRight : SETTINGS.frontButtonRight;
+      break;
+  }
+  // Back <-> Right and Confirm <-> Left: the row read from the other end.
+  if (frontMirrored()) hw = static_cast<uint8_t>(CrossPointSettings::FRONT_HW_RIGHT - hw);
+  return hw;
 }
 
 MappedInputManager::Button MappedInputManager::mapScreenDirection(const Button button) const {
@@ -143,11 +195,17 @@ MappedInputManager::Button MappedInputManager::mapScreenDirectionFor(const Butto
   // button-only boards keep the user toggle. Page turning used to reach orientation handling
   // through that predicate, so gating this on the setting alone would silently drop the rotation
   // for touch users who leave the toggle off.
-  const bool followOrientation = gpio.hasTouch() || SETTINGS.frontButtonFollowOrientation;
+  const bool followOrientation = frontFollowsOrientation();
   // Clamped, not trusted: the orientation can arrive from a caller-supplied override (a persisted
   // setting), and an out-of-range value would index past the table.
   const uint8_t row = (followOrientation && orientation < ORIENTATION_COUNT) ? orientation : 0;
-  return directions[row][direction];
+  const Button mapped = directions[row][direction];
+  // A mirrored row already puts Left and Right where the upside-down screen wants them.
+  if (frontMirrored() && orientation == GfxRenderer::PortraitInverted) {
+    if (mapped == Button::Left) return Button::Right;
+    if (mapped == Button::Right) return Button::Left;
+  }
+  return mapped;
 }
 
 // True when the screen's vertical axis currently resolves to the front buttons -- i.e. in either
@@ -219,17 +277,13 @@ bool MappedInputManager::sideActionFired(const uint8_t action) const {
 bool MappedInputManager::mapButton(const Button button, bool (HalGPIO::*fn)(uint8_t) const) const {
   switch (button) {
     case Button::Back:
-      // Logical Back maps to user-configured front button.
-      return (gpio.*fn)(SETTINGS.frontButtonBack);
+      return (gpio.*fn)(frontHardware(0));
     case Button::Confirm:
-      // Logical Confirm maps to user-configured front button.
-      return (gpio.*fn)(SETTINGS.frontButtonConfirm);
+      return (gpio.*fn)(frontHardware(1));
     case Button::Left:
-      // Logical Left maps to user-configured front button.
-      return (gpio.*fn)(SETTINGS.frontButtonLeft);
+      return (gpio.*fn)(frontHardware(2));
     case Button::Right:
-      // Logical Right maps to user-configured front button.
-      return (gpio.*fn)(SETTINGS.frontButtonRight);
+      return (gpio.*fn)(frontHardware(3));
     case Button::Up:
       // Side buttons remain fixed for Up/Down.
       return !sideRoleSuppressed(HalGPIO::BTN_UP) && (gpio.*fn)(HalGPIO::BTN_UP);
@@ -237,15 +291,16 @@ bool MappedInputManager::mapButton(const Button button, bool (HalGPIO::*fn)(uint
       // Side buttons remain fixed for Up/Down.
       return !sideRoleSuppressed(HalGPIO::BTN_DOWN) && (gpio.*fn)(HalGPIO::BTN_DOWN);
     case Button::Power:
-      // Power button bypasses remapping.
+      // Power button bypasses remapping. The release ending a hold that ran longPwrBtn is not a click.
+      if (fn == &HalGPIO::wasReleased && powerReleaseSwallowed) return false;
       return (gpio.*fn)(HalGPIO::BTN_POWER);
     case Button::PageBack:
       // Reader page navigation uses the side buttons (Up = previous, Down = next, swapped when
       // the orientation flips them). Routed through Up/Down rather than raw GPIO so the custom
       // action suppression above applies here too, in one place.
-      return mapButton(isNavDirectionSwapped() ? Button::Down : Button::Up, fn);
+      return mapButton(sideDirectionSwapped() ? Button::Down : Button::Up, fn);
     case Button::PageForward:
-      return mapButton(isNavDirectionSwapped() ? Button::Up : Button::Down, fn);
+      return mapButton(sideDirectionSwapped() ? Button::Up : Button::Down, fn);
     case Button::NavNext:
       // Logical "next item": whichever buttons point down and right ON THE ROTATED SCREEN.
       // Deferring to the screen directions covers all four orientations; the isNavDirectionSwapped()
@@ -448,7 +503,7 @@ bool MappedInputManager::wasMenuGesture() const { return wasTopEdgeDownSwipe(); 
 
 bool MappedInputManager::wasCoverPageKey(const bool prevPage, const bool onRelease) const {
   // Same Up/Down choice as Button::PageBack / PageForward.
-  const bool up = prevPage != isNavDirectionSwapped();
+  const bool up = prevPage != sideDirectionSwapped();
   const uint8_t button = up ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN;
   return onRelease ? gpio.wasCapacitivePageKeyReleased(button) : gpio.wasCapacitivePageKeyPressed(button);
 }
@@ -583,16 +638,16 @@ MappedInputManager::Labels MappedInputManager::mapFrontLabels(const char* back, 
   // Build the label order based on the configured hardware mapping.
   auto labelForHardware = [&](uint8_t hw) -> const char* {
     // Compare against configured logical roles and return the matching label.
-    if (hw == SETTINGS.frontButtonBack) {
+    if (hw == frontHardware(0)) {
       return back;
     }
-    if (hw == SETTINGS.frontButtonConfirm) {
+    if (hw == frontHardware(1)) {
       return confirm;
     }
-    if (hw == SETTINGS.frontButtonLeft) {
+    if (hw == frontHardware(2)) {
       return left;
     }
-    if (hw == SETTINGS.frontButtonRight) {
+    if (hw == frontHardware(3)) {
       return right;
     }
     return "";

@@ -161,6 +161,7 @@ struct PageTurnResult {
   bool prev;
   bool next;
   bool fromTilt;
+  bool fromSide;  // the side buttons turned it, so their own long-press setting applies
 };
 
 // orientationOverride (>= 0) resolves the front pair against that orientation instead of the live
@@ -173,7 +174,9 @@ struct PageTurnResult {
 // confused for one another at a call site.
 inline PageTurnResult detectPageTurnImpl(const MappedInputManager& input, const bool reversed,
                                          const int orientationOverride) {
-  const bool usePress = SETTINGS.longPressButtonBehavior == SETTINGS.OFF;
+  // A pair with no long-press role turns on press; one with a role waits for the release or hold.
+  const bool frontUsePress = SETTINGS.longPressButtonBehavior == SETTINGS.OFF;
+  const bool sideUsePress = SETTINGS.sideButtonLongPress == CrossPointSettings::SIDE_LONG_OFF;
   const bool tiltNext = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedForward();
   const bool tiltPrev = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedBack();
   // The FRONT pair turns pages, whichever screen axis that pair currently serves: left/right in
@@ -186,14 +189,17 @@ inline PageTurnResult detectPageTurnImpl(const MappedInputManager& input, const 
                                                    : input.frontPairPrevious();
   const auto nextButton =
       orientationOverride >= 0 ? input.frontPairNext(static_cast<uint8_t>(orientationOverride)) : input.frontPairNext();
-  const auto pageButtonTriggered = [&](const MappedInputManager::Button button) {
+  const auto pageButtonTriggered = [&](const MappedInputManager::Button button, const bool usePress) {
     if (usePress) return input.wasPressed(button);
     return input.wasLongPressed(button, SKIP_HOLD_MS) || input.wasReleased(button);
   };
-  const bool prev =
-      tiltPrev || pageButtonTriggered(MappedInputManager::Button::PageBack) || pageButtonTriggered(prevButton);
-  const bool next = input.homeButtonAction() == HomeButtonAction::NextPage || tiltNext ||
-                    pageButtonTriggered(MappedInputManager::Button::PageForward) || pageButtonTriggered(nextButton);
+  const bool sidePrev = pageButtonTriggered(MappedInputManager::Button::PageBack, sideUsePress);
+  const bool sideNext = pageButtonTriggered(MappedInputManager::Button::PageForward, sideUsePress);
+  const bool frontPrev = pageButtonTriggered(prevButton, frontUsePress);
+  const bool frontNext = pageButtonTriggered(nextButton, frontUsePress);
+  const bool prev = tiltPrev || sidePrev || frontPrev;
+  const bool next = input.homeButtonAction() == HomeButtonAction::NextPage || tiltNext || sideNext || frontNext;
+  const bool fromSide = (sidePrev || sideNext) && !frontPrev && !frontNext;
   // Explicit page bindings: the X3/X4 per-button side actions and the power-button page
   // shortcuts. These name a DIRECTION the user chose by hand, so Reversed Page Turn does not
   // apply to them -- they are added after the swap below, and a button set to "Next Page"
@@ -207,8 +213,8 @@ inline PageTurnResult detectPageTurnImpl(const MappedInputManager& input, const 
                             (SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN &&
                              input.wasReleased(MappedInputManager::Button::Power));
   const bool tilt = tiltPrev || tiltNext;
-  if (reversed) return {next || explicitPrev, prev || explicitNext, tilt};
-  return {prev || explicitPrev, next || explicitNext, tilt};
+  if (reversed) return {next || explicitPrev, prev || explicitNext, tilt, fromSide};
+  return {prev || explicitPrev, next || explicitNext, tilt, fromSide};
 }
 
 // Page turns resolved against the live orientation -- the normal case.
@@ -482,43 +488,6 @@ void renderAntiAliased(GfxRenderer& renderer, RenderFn&& renderFn) {
   renderer.setRenderMode(GfxRenderer::BW);
 
   renderer.restoreBwBuffer();
-}
-
-struct BackNavCallback {
-  void* ctx;
-  void (*fn)(void*);
-};
-
-// Returns true if the back button was consumed (caller should return).
-// Long press (>= GO_BACK_OR_HOME_MS):
-// - default: go to file browser
-// - with backShortToFileBrowser: go home
-// Short press (< GO_BACK_OR_HOME_MS):
-// - default: go home
-// - with backShortToFileBrowser: go to file browser.
-inline bool handleBackNavigation(const MappedInputManager& mappedInput, ActivityManager& activityManager,
-                                 const char* filePath, BackNavCallback goHome) {
-  // The reading surface deliberately has no left-edge swipe-to-exit path: in
-  // swipe page-turn mode a right swipe must page back instead. Home remains
-  // available through the board's dedicated Home gesture/key. Back swipes stay
-  // available in menus and other activities; only this reader-surface handler
-  // ignores them. Physical Back buttons are unaffected: isPressed() is
-  // button-only, and this guard skips just the gesture's own release frame.
-  if (mappedInput.wasBackGesture()) {
-    return false;
-  }
-
-  const bool backTriggered = mappedInput.wasLongPressed(MappedInputManager::Button::Back, GO_BACK_OR_HOME_MS) ||
-                             mappedInput.wasReleased(MappedInputManager::Button::Back);
-  if (!backTriggered) return false;
-
-  const bool longPress = mappedInput.getHeldTime() >= GO_BACK_OR_HOME_MS;
-  if (longPress != SETTINGS.backShortToFileBrowser) {
-    activityManager.goToFileBrowser(filePath);
-  } else {
-    goHome.fn(goHome.ctx);
-  }
-  return true;
 }
 
 }  // namespace ReaderUtils

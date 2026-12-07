@@ -37,10 +37,27 @@ enum class SettingAction {
   HomeButton,
   LibrarySettings,
   SleepSettings,
-  ShortcutsSettings,
+  FrontButtonsSettings,
+  SideButtonsSettings,
+  PowerButtonSettings,
+  RemapReaderFrontButtons,
   DictionarySettings,
   About,
 };
+
+// The sub-screen category an action row opens, or STR_NONE_OPT when it opens none.
+inline StrId buttonSubScreenCategory(const SettingAction action) {
+  switch (action) {
+    case SettingAction::FrontButtonsSettings:
+      return StrId::STR_FRONT_BUTTONS;
+    case SettingAction::SideButtonsSettings:
+      return StrId::STR_SIDE_BUTTONS;
+    case SettingAction::PowerButtonSettings:
+      return StrId::STR_POWER_BUTTON;
+    default:
+      return StrId::STR_NONE_OPT;
+  }
+}
 
 struct SettingInfo {
   StrId nameId;

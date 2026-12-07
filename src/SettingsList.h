@@ -226,42 +226,49 @@ inline SettingInfo buildWordLookupFontSizeSetting() {
                            "wordLookupFontSize", StrId::STR_CAT_READER);
 }
 
-// Long-press menu choices as stored LONG_PRESS_MENU_FUNCTION values, in menu order: Off first.
-// Reader Menu only on boards with a Home key, which have no other way to it from the long press.
-inline std::vector<uint8_t> longPressMenuOrder() {
-  std::vector<uint8_t> order = {CrossPointSettings::LP_MENU_DISABLED, CrossPointSettings::LP_MENU_KOSYNC,
-                                CrossPointSettings::LP_MENU_BOOKMARK, CrossPointSettings::LP_MENU_DICTIONARY};
-  order.reserve(CrossPointSettings::LONG_PRESS_MENU_FUNCTION_COUNT);
-  if (BoardConfig::hasHomeKey()) order.push_back(CrossPointSettings::LP_MENU_READER_MENU);
-  order.push_back(CrossPointSettings::LP_MENU_CREATE_CLIPPING);
-  order.push_back(CrossPointSettings::LP_MENU_FOOTNOTES);
+// The Front Buttons, Side Buttons and Power Button sub-screens of Controls.
+inline bool isButtonCategory(const StrId category) {
+  return category == StrId::STR_FRONT_BUTTONS || category == StrId::STR_SIDE_BUTTONS ||
+         category == StrId::STR_POWER_BUTTON;
+}
+
+// Quick Return from Links only means something while a button opens the links.
+inline bool footnoteShortcutBound() {
+  using C = CrossPointSettings;
+  return SETTINGS.shortPwrBtn == C::FOOTNOTES || SETTINGS.longPwrBtn == C::FOOTNOTES ||
+         SETTINGS.longPressMenuFunction == C::LP_MENU_FOOTNOTES ||
+         SETTINGS.longPressBackAction == C::LP_MENU_FOOTNOTES || SETTINGS.powerUpAction == C::SIDE_BTN_FOOTNOTES ||
+         SETTINGS.upperSideButtonAction == C::SIDE_BTN_FOOTNOTES ||
+         SETTINGS.lowerSideButtonAction == C::SIDE_BTN_FOOTNOTES;
+}
+
+// Long-press Confirm and Back actions, indexed by stored LONG_PRESS_MENU_FUNCTION value.
+inline constexpr StrId LONG_PRESS_ACTION_LABELS[] = {
+    StrId::STR_KOSYNC,         StrId::STR_STATE_OFF,         StrId::STR_BOOKMARK_OPTION, StrId::STR_DICTIONARY,
+    StrId::STR_READER_MENU,    StrId::STR_SAVE_CLIPPING,     StrId::STR_FOOTNOTES,       StrId::STR_SLEEP,
+    StrId::STR_CHANGE_FONT,    StrId::STR_FOCUS_READING,     StrId::STR_FORCE_REFRESH,   StrId::STR_MARK_FINISHED,
+    StrId::STR_VIEW_STATS,     StrId::STR_SCREENSHOT_BUTTON, StrId::STR_AUTO_PAGE_TURN,  StrId::STR_FILE_TRANSFER,
+    StrId::STR_TILT_PAGE_TURN, StrId::STR_NIGHT_MODE,        StrId::STR_BROWSE_FILES,    StrId::STR_CALIBRE_WIRELESS,
+    StrId::STR_JOIN_NETWORK,   StrId::STR_CREATE_HOTSPOT,    StrId::STR_HOME_SHORTCUT,   StrId::STR_SYNC_STATS_CLOCK,
+    StrId::STR_CLOCK_SYNC};
+static_assert(std::size(LONG_PRESS_ACTION_LABELS) == CrossPointSettings::LONG_PRESS_MENU_FUNCTION_COUNT);
+
+// Menu order of the long-press actions: Off first. Reader Menu only on boards with a Home key, which
+// have no other way to it from the long press.
+inline std::vector<uint8_t> longPressActionOrder() {
+  using C = CrossPointSettings;
+  std::vector<uint8_t> order;
+  order.reserve(C::LONG_PRESS_MENU_FUNCTION_COUNT);
+  order.insert(order.end(), {C::LP_MENU_DISABLED, C::LP_MENU_KOSYNC, C::LP_MENU_BOOKMARK, C::LP_MENU_DICTIONARY});
+  if (BoardConfig::hasHomeKey()) order.push_back(C::LP_MENU_READER_MENU);
+  order.insert(order.end(), {C::LP_MENU_CREATE_CLIPPING,  C::LP_MENU_FOOTNOTES,      C::LP_MENU_SLEEP,
+                             C::LP_MENU_REFRESH,          C::LP_MENU_CHANGE_FONT,    C::LP_MENU_FOCUS_READING,
+                             C::LP_MENU_NIGHT_MODE,       C::LP_MENU_MARK_FINISHED,  C::LP_MENU_READING_STATS,
+                             C::LP_MENU_SCREENSHOT,       C::LP_MENU_AUTO_PAGE_TURN, C::LP_MENU_TILT_PAGE_TURN,
+                             C::LP_MENU_FILE_BROWSER,     C::LP_MENU_HOME,           C::LP_MENU_FILE_TRANSFER,
+                             C::LP_MENU_JOIN_NETWORK,     C::LP_MENU_CREATE_HOTSPOT, C::LP_MENU_CALIBRE_WIRELESS,
+                             C::LP_MENU_SYNC_STATS_CLOCK, C::LP_MENU_SYNC_CLOCK});
   return order;
-}
-
-inline std::vector<StrId> buildLongPressMenuValues() {
-  static constexpr StrId LABELS[] = {StrId::STR_KOSYNC,     StrId::STR_STATE_OFF,   StrId::STR_BOOKMARK_OPTION,
-                                     StrId::STR_DICTIONARY, StrId::STR_READER_MENU, StrId::STR_SAVE_CLIPPING,
-                                     StrId::STR_FOOTNOTES};
-  static_assert(std::size(LABELS) == CrossPointSettings::LONG_PRESS_MENU_FUNCTION_COUNT);
-  std::vector<StrId> values;
-  for (const uint8_t stored : longPressMenuOrder()) values.push_back(LABELS[stored]);
-  return values;
-}
-
-inline uint8_t longPressMenuDisplayValue() {
-  const auto order = longPressMenuOrder();
-  const auto it = std::find(order.begin(), order.end(), SETTINGS.longPressMenuFunction);
-  return it != order.end() ? static_cast<uint8_t>(it - order.begin()) : 0;
-}
-
-inline void setLongPressMenuFromDisplayValue(const uint8_t displayValue) {
-  const auto order = longPressMenuOrder();
-  SETTINGS.longPressMenuFunction = displayValue < order.size() ? order[displayValue] : order[0];
-}
-
-inline SettingInfo buildLongPressMenuSetting() {
-  return SettingInfo::DynamicEnum(StrId::STR_LONG_PRESS_MENU, buildLongPressMenuValues(), longPressMenuDisplayValue,
-                                  setLongPressMenuFromDisplayValue, "longPressMenuFunction", StrId::STR_CAT_SHORTCUTS);
 }
 
 // Side-button and Power + Up actions, indexed by stored SIDE_BUTTON_ACTION value.
@@ -286,22 +293,68 @@ inline std::vector<uint8_t> sideButtonOrder(const bool powerUp) {
   return order;
 }
 
-// Confirm is offered only on touch boards, where the power button stands in for it (button
-// boards have their own). Bookmark, Sync and Reader Menu are offered only on touch boards
-// without a Home key, which have no other button for them.
-inline std::vector<uint8_t> shortPowerButtonOrder() {
-  std::vector<uint8_t> order = {
-      CrossPointSettings::IGNORE,        CrossPointSettings::PWR_PREV_PAGE,   CrossPointSettings::PAGE_TURN,
-      CrossPointSettings::SLEEP,         CrossPointSettings::FORCE_REFRESH,   CrossPointSettings::FOOTNOTES,
-      CrossPointSettings::WORD_LOOKUP,   CrossPointSettings::CREATE_CLIPPING, CrossPointSettings::PWR_SYNC_STATS_CLOCK,
-      CrossPointSettings::PWR_SYNC_CLOCK};
-  if (BoardConfig::hasTouch()) order.push_back(CrossPointSettings::PWR_CONFIRM);
-  if (BoardConfig::hasTouch() && !BoardConfig::hasHomeKey()) {
-    order.insert(order.end(),
-                 {CrossPointSettings::PWR_BOOKMARK, CrossPointSettings::PWR_SYNC, CrossPointSettings::PWR_READER_MENU});
-  }
+// Power button actions, indexed by stored SHORT_PWRBTN value.
+inline constexpr StrId POWER_ACTION_LABELS[] = {
+    StrId::STR_STATE_OFF,         StrId::STR_SLEEP,          StrId::STR_NEXT_PAGE_OPT,
+    StrId::STR_FORCE_REFRESH,     StrId::STR_FOOTNOTES,      StrId::STR_WORD_LOOKUP,
+    StrId::STR_CONFIRM,           StrId::STR_PREVIOUS_PAGE,  StrId::STR_SAVE_CLIPPING,
+    StrId::STR_BOOKMARK_OPTION,   StrId::STR_KOSYNC,         StrId::STR_READER_MENU,
+    StrId::STR_SYNC_STATS_CLOCK,  StrId::STR_CLOCK_SYNC,     StrId::STR_CHANGE_FONT,
+    StrId::STR_FOCUS_READING,     StrId::STR_MARK_FINISHED,  StrId::STR_VIEW_STATS,
+    StrId::STR_SCREENSHOT_BUTTON, StrId::STR_AUTO_PAGE_TURN, StrId::STR_FILE_TRANSFER,
+    StrId::STR_TILT_PAGE_TURN,    StrId::STR_NIGHT_MODE,     StrId::STR_BROWSE_FILES,
+    StrId::STR_CALIBRE_WIRELESS,  StrId::STR_JOIN_NETWORK,   StrId::STR_CREATE_HOTSPOT};
+static_assert(std::size(POWER_ACTION_LABELS) == CrossPointSettings::SHORT_PWRBTN_COUNT);
+
+// Menu order of the power button actions. Confirm only for the short click on touch boards, where
+// the power button stands in for it (button boards have their own). Reader Menu only on touch boards
+// without a Home key, which have no other button for it.
+inline std::vector<uint8_t> powerButtonOrder(const bool longPress) {
+  using C = CrossPointSettings;
+  std::vector<uint8_t> order;
+  order.reserve(C::SHORT_PWRBTN_COUNT);
+  order.insert(order.end(), {C::IGNORE,
+                             C::PWR_PREV_PAGE,
+                             C::PAGE_TURN,
+                             C::SLEEP,
+                             C::FORCE_REFRESH,
+                             C::FOOTNOTES,
+                             C::WORD_LOOKUP,
+                             C::CREATE_CLIPPING,
+                             C::PWR_BOOKMARK,
+                             C::PWR_SYNC,
+                             C::PWR_SYNC_STATS_CLOCK,
+                             C::PWR_SYNC_CLOCK,
+                             C::PWR_CHANGE_FONT,
+                             C::PWR_FOCUS_READING,
+                             C::PWR_NIGHT_MODE,
+                             C::PWR_MARK_FINISHED,
+                             C::PWR_READING_STATS,
+                             C::PWR_SCREENSHOT,
+                             C::PWR_AUTO_PAGE_TURN,
+                             C::PWR_TILT_PAGE_TURN,
+                             C::PWR_FILE_BROWSER,
+                             C::PWR_FILE_TRANSFER,
+                             C::PWR_JOIN_NETWORK,
+                             C::PWR_CREATE_HOTSPOT,
+                             C::PWR_CALIBRE_WIRELESS});
+  if (BoardConfig::hasTouch() && !longPress) order.push_back(C::PWR_CONFIRM);
+  if (BoardConfig::hasTouch() && !BoardConfig::hasHomeKey()) order.push_back(C::PWR_READER_MENU);
   return order;
 }
+
+inline constexpr StrId LONG_PRESS_BEHAVIOR_LABELS[] = {
+    StrId::STR_LONG_PRESS_BEHAVIOR_OFF, StrId::STR_LONG_PRESS_BEHAVIOR_SKIP, StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION,
+    StrId::STR_CHANGE_FONT_SIZE};
+static_assert(std::size(LONG_PRESS_BEHAVIOR_LABELS) == CrossPointSettings::LONG_PRESS_BUTTON_BEHAVIOR_COUNT);
+
+inline constexpr StrId SIDE_LONG_PRESS_LABELS[] = {StrId::STR_LONG_PRESS_BEHAVIOR_SKIP, StrId::STR_CHANGE_FONT_SIZE,
+                                                   StrId::STR_STATE_OFF, StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION};
+static_assert(std::size(SIDE_LONG_PRESS_LABELS) == CrossPointSettings::SIDE_LONG_PRESS_COUNT);
+
+inline constexpr StrId FRONT_ORIENTATION_LABELS[] = {StrId::STR_STATE_OFF, StrId::STR_NAV_BUTTONS,
+                                                     StrId::STR_ALL_BUTTONS};
+static_assert(std::size(FRONT_ORIENTATION_LABELS) == CrossPointSettings::FRONT_ORIENTATION_AWARE_COUNT);
 
 inline std::vector<StrId> homeThemeValues() {
   static constexpr StrId VALUES[] = {StrId::STR_THEME_CLASSIC,       StrId::STR_THEME_LYRA,
@@ -344,7 +397,7 @@ inline StrId lowerSideButtonLabel() {
 // persistence path can walk it WITHOUT materializing a copy -- see forEachPersistableSetting().
 // Upper bound on the table's rows (rows under a disabled capability are not built), so the
 // vector is allocated once.
-constexpr size_t SETTINGS_TABLE_ROWS = 90;
+constexpr size_t SETTINGS_TABLE_ROWS = 95;
 
 inline const std::vector<SettingInfo>& settingsBaseList() {
   static const std::vector<SettingInfo> baseList = [] {
@@ -523,10 +576,8 @@ inline const std::vector<SettingInfo>& settingsBaseList() {
                StrId::STR_TRANSLATE_TO_SPANISH, StrId::STR_TRANSLATE_TO_AUTO},
               "translateLanguage", StrId::STR_CAT_READER),
       // --- Controls ---
-      // Front buttons first, then the side buttons, then the touch equivalents. The Shortcuts
-      // and Remap rows are actions, inserted ahead of these in SettingsActivity. No Side Button
-      // Layout row: the per-button upper/lowerSideButtonAction settings replaced it, and cover
-      // its Next/Next and Prev/Prev options by setting both buttons to the same action.
+      // The Front Buttons, Side Buttons and Power Button rows are actions, inserted ahead of
+      // these in SettingsActivity.
 #if FREEINK_CAP_HAPTIC
           SettingInfo::Enum(StrId::STR_VIBRATION, &CrossPointSettings::vibration,
                             {StrId::STR_VIBRATION_TOUCH, StrId::STR_VIBRATION_TOUCH_PAGE, StrId::STR_STATE_OFF},
@@ -535,9 +586,6 @@ inline const std::vector<SettingInfo>& settingsBaseList() {
                             {StrId::STR_HAPTIC_LOW, StrId::STR_HAPTIC_MEDIUM, StrId::STR_HAPTIC_HIGH},
                             "hapticIntensity", StrId::STR_CAT_CONTROLS),
 #endif
-          SettingInfo::Toggle(StrId::STR_FRONT_BTN_FOLLOW_ORIENTATION,
-                              &CrossPointSettings::frontButtonFollowOrientation, "frontButtonFollowOrientation",
-                              StrId::STR_CAT_CONTROLS),
           SettingInfo::Toggle(StrId::STR_REVERSED_PAGE_TURN, &CrossPointSettings::reversePageTurn, "reversePageTurn",
                               StrId::STR_CAT_CONTROLS),
           SettingInfo::Toggle(StrId::STR_HOME_BACK_RESUMES, &CrossPointSettings::homeBackResumes, "homeBackResumes",
@@ -575,53 +623,60 @@ inline const std::vector<SettingInfo>& settingsBaseList() {
     }();
     [&]() __attribute__((noinline)) {
       append({
-          // --- Shortcuts ---
-          // STR_CAT_SHORTCUTS is not one of the four sections: these rows are reached through the
-          // Shortcuts row in Controls, which opens SettingsActivity on this category alone.
-          SettingInfo::Enum(StrId::STR_LONG_PRESS_BEHAVIOR, &CrossPointSettings::longPressButtonBehavior,
-                            {StrId::STR_LONG_PRESS_BEHAVIOR_OFF, StrId::STR_LONG_PRESS_BEHAVIOR_SKIP,
-                             StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION},
-                            "longPressButtonBehavior", StrId::STR_CAT_SHORTCUTS),
-          buildLongPressMenuSetting(),
+          // --- Front Buttons, Side Buttons, Power Button ---
+          // Not among the four sections: each is a sub-screen opened from its row in Controls
+          // (SettingsActivity), which also puts the two remap actions at the top of Front Buttons.
+          SettingInfo::StaticEnum(StrId::STR_FRONT_BTN_FOLLOW_ORIENTATION,
+                                  &CrossPointSettings::frontButtonOrientationAware, FRONT_ORIENTATION_LABELS,
+                                  "frontButtonOrientationAware", StrId::STR_FRONT_BUTTONS),
+          SettingInfo::StaticEnum(StrId::STR_LONG_PRESS_BEHAVIOR, &CrossPointSettings::longPressButtonBehavior,
+                                  LONG_PRESS_BEHAVIOR_LABELS, "longPressButtonBehavior", StrId::STR_FRONT_BUTTONS),
+          // Labels are indexed by stored value; withEnumOrder() decides the menu order.
+          SettingInfo::StaticEnum(StrId::STR_LONG_PRESS_MENU, &CrossPointSettings::longPressMenuFunction,
+                                  LONG_PRESS_ACTION_LABELS, "longPressMenuFunction", StrId::STR_FRONT_BUTTONS)
+              .withEnumOrder(longPressActionOrder()),
+          SettingInfo::StaticEnum(StrId::STR_LONG_PRESS_BACK, &CrossPointSettings::longPressBackAction,
+                                  LONG_PRESS_ACTION_LABELS, "longPressBackAction", StrId::STR_FRONT_BUTTONS)
+              .withEnumOrder(longPressActionOrder()),
+          SettingInfo::Toggle(StrId::STR_BACK_SHORT_TO_FILE_BROWSER, &CrossPointSettings::backShortToFileBrowser,
+                              "backShortToFileBrowser", StrId::STR_FRONT_BUTTONS),
+          // Fixed physical mapping (Upper = BTN_UP, Lower = BTN_DOWN). Every board profile defines
+          // that pair and sideActionFired() reads those two keys directly, so the rows are offered
+          // everywhere. CrossInk's Side Button Layout is these two rows set alike or crosswise.
+          SettingInfo::Enum(upperSideButtonLabel(), &CrossPointSettings::upperSideButtonAction,
+                            sideButtonActionLabels(), "upperSideButtonAction", StrId::STR_SIDE_BUTTONS)
+              .withEnumOrder(sideButtonOrder(/*powerUp=*/false)),
+          SettingInfo::Enum(lowerSideButtonLabel(), &CrossPointSettings::lowerSideButtonAction,
+                            sideButtonActionLabels(), "lowerSideButtonAction", StrId::STR_SIDE_BUTTONS)
+              .withEnumOrder(sideButtonOrder(/*powerUp=*/false)),
+          SettingInfo::Toggle(StrId::STR_ORIENT_SIDE_BUTTONS, &CrossPointSettings::sideButtonOrientationAware,
+                              "sideButtonOrientationAware", StrId::STR_SIDE_BUTTONS),
+          SettingInfo::StaticEnum(StrId::STR_SIDE_BTN_LONG_PRESS, &CrossPointSettings::sideButtonLongPress,
+                                  SIDE_LONG_PRESS_LABELS, "sideButtonLongPress", StrId::STR_SIDE_BUTTONS)
+              .withEnumOrder({CrossPointSettings::SIDE_LONG_OFF, CrossPointSettings::SIDE_LONG_CHAPTER_SKIP,
+                              CrossPointSettings::SIDE_LONG_ORIENTATION_CHANGE,
+                              CrossPointSettings::SIDE_LONG_FONT_SIZE}),
+          // Word Lookup keeps index 5 on every board -- it is Matcha's and already persisted. The
+          // indices are identical on touch and button boards so a stored value keeps its meaning
+          // across them; Confirm simply has no handler where a front Confirm key exists.
+          SettingInfo::StaticEnum(StrId::STR_SHORT_PWR_BTN, &CrossPointSettings::shortPwrBtn, POWER_ACTION_LABELS,
+                                  "shortPwrBtn", StrId::STR_POWER_BUTTON)
+              .withEnumOrder(powerButtonOrder(/*longPress=*/false)),
+          SettingInfo::StaticEnum(StrId::STR_LONG_PWR_BTN, &CrossPointSettings::longPwrBtn, POWER_ACTION_LABELS,
+                                  "longPwrBtn", StrId::STR_POWER_BUTTON)
+              .withEnumOrder(powerButtonOrder(/*longPress=*/true)),
           SettingInfo::Enum(StrId::STR_POWER_UP_ACTION, &CrossPointSettings::powerUpAction, sideButtonActionLabels(),
-                            "powerUpAction", StrId::STR_CAT_SHORTCUTS)
+                            "powerUpAction", StrId::STR_POWER_BUTTON)
               .withEnumOrder(sideButtonOrder(/*powerUp=*/true)),
+          SettingInfo::Toggle(StrId::STR_PWR_BTN_FOOTNOTE_BACK, &CrossPointSettings::pwrBtnFootnoteBack,
+                              "pwrBtnFootnoteBack", StrId::STR_POWER_BUTTON),
           // Erased below unless the board is an X4 Pro.
           SettingInfo::Toggle(StrId::STR_DBL_CLICK_PWR_LIGHT, &CrossPointSettings::doubleClickPwrLight,
-                              "doubleClickPwrLight", StrId::STR_CAT_SHORTCUTS),
-          // Word Lookup keeps index 5 on every board -- it is Matcha's and already persisted.
-          // Confirm is appended at 6 (upstream put it at 5); Previous Page at 7; Save Clipping at 8.
-          // The indices are identical on touch and button boards so a stored value keeps its
-          // meaning across them; Confirm simply has no handler where a front Confirm key exists.
-          // Labels stay indexed BY STORED VALUE; withEnumOrder() only decides what the menu offers
-          // first. Previous Page sits at 7 because appending was the only safe place for it, and
-          // reading it seven rows below Next Page was confusing -- so the two are offered together.
-          SettingInfo::Enum(StrId::STR_SHORT_PWR_BTN, &CrossPointSettings::shortPwrBtn,
-                            {StrId::STR_STATE_OFF, StrId::STR_SLEEP, StrId::STR_NEXT_PAGE_OPT, StrId::STR_FORCE_REFRESH,
-                             StrId::STR_FOOTNOTES, StrId::STR_WORD_LOOKUP, StrId::STR_CONFIRM, StrId::STR_PREVIOUS_PAGE,
-                             StrId::STR_SAVE_CLIPPING, StrId::STR_BOOKMARK_OPTION, StrId::STR_KOSYNC,
-                             StrId::STR_READER_MENU, StrId::STR_SYNC_STATS_CLOCK, StrId::STR_CLOCK_SYNC},
-                            "shortPwrBtn", StrId::STR_CAT_SHORTCUTS)
-              .withEnumOrder(shortPowerButtonOrder()),
+                              "doubleClickPwrLight", StrId::STR_POWER_BUTTON),
           // Erased below unless the QMI8658 IMU is present (X3).
           SettingInfo::Enum(StrId::STR_TILT_PAGE_TURN, &CrossPointSettings::tiltPageTurn,
                             {StrId::STR_STATE_OFF, StrId::STR_NORMAL, StrId::STR_INVERTED}, "tiltPageTurn",
-                            StrId::STR_CAT_SHORTCUTS),
-          SettingInfo::Toggle(StrId::STR_PWR_BTN_FOOTNOTE_BACK, &CrossPointSettings::pwrBtnFootnoteBack,
-                              "pwrBtnFootnoteBack", StrId::STR_CAT_SHORTCUTS),
-          // Last in the Shortcuts sub-screen: fixed physical mapping (Upper = BTN_UP,
-          // Lower = BTN_DOWN). Every board profile defines that pair and sideActionFired() reads
-          // those two keys directly, so the rows are offered everywhere. Labels are indexed by
-          // stored value; withEnumOrder() decides the menu order.
-          SettingInfo::Enum(upperSideButtonLabel(), &CrossPointSettings::upperSideButtonAction,
-                            sideButtonActionLabels(), "upperSideButtonAction", StrId::STR_CAT_SHORTCUTS)
-              .withEnumOrder(sideButtonOrder(/*powerUp=*/false)),
-          SettingInfo::Enum(lowerSideButtonLabel(), &CrossPointSettings::lowerSideButtonAction,
-                            sideButtonActionLabels(), "lowerSideButtonAction", StrId::STR_CAT_SHORTCUTS)
-              .withEnumOrder(sideButtonOrder(/*powerUp=*/false)),
-          // Last row in Shortcuts.
-          SettingInfo::Toggle(StrId::STR_BACK_SHORT_TO_FILE_BROWSER, &CrossPointSettings::backShortToFileBrowser,
-                              "backShortToFileBrowser", StrId::STR_CAT_SHORTCUTS),
+                            StrId::STR_CAT_CONTROLS),
 
           // Persisted here; set from the Plugins popup.
           SettingInfo::Toggle(StrId::STR_PLUGINS, &CrossPointSettings::pluginsEnabled, "pluginsEnabled")
@@ -899,6 +954,7 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
     v.erase(std::remove_if(v.begin(), v.end(),
                            [](const SettingInfo& s) {
                              return s.nameId == StrId::STR_FRONT_BTN_FOLLOW_ORIENTATION ||
+                                    s.nameId == StrId::STR_ORIENT_SIDE_BUTTONS ||
                                     s.nameId == StrId::STR_SUNLIGHT_FADING_FIX ||
                                     s.nameId == StrId::STR_BACK_SHORT_TO_FILE_BROWSER;
                            }),
@@ -927,6 +983,14 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
   // Tilt page turn needs an IMU with a gyroscope. UI-only, like the frontlight
   // entry: a failed probe on one boot must not drop the saved value.
   if (!halTiltSensor.isAvailable()) {
+    for (auto& s : v) {
+      if (s.valuePtr == &CrossPointSettings::shortPwrBtn || s.valuePtr == &CrossPointSettings::longPwrBtn) {
+        std::erase(s.enumOrder, static_cast<uint8_t>(CrossPointSettings::PWR_TILT_PAGE_TURN));
+      } else if (s.valuePtr == &CrossPointSettings::longPressMenuFunction ||
+                 s.valuePtr == &CrossPointSettings::longPressBackAction) {
+        std::erase(s.enumOrder, static_cast<uint8_t>(CrossPointSettings::LP_MENU_TILT_PAGE_TURN));
+      }
+    }
     v.erase(
         std::remove_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_TILT_PAGE_TURN; }),
         v.end());

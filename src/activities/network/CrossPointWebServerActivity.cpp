@@ -107,6 +107,11 @@ void CrossPointWebServerActivity::onEnter() {
     return;
   }
 
+  if (presetMode >= 0) {
+    onNetworkModeSelected(static_cast<NetworkMode>(presetMode));
+    return;
+  }
+
   // Launch network mode selection subactivity
   LOG_DBG("WEBACT", "Launching NetworkModeSelectionActivity...");
   showNetworkModeSelection();

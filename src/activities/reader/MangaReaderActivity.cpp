@@ -701,12 +701,20 @@ void MangaReaderActivity::loop() {
     return;
   }
 
-  if (mappedInput.isPressed(MappedInputManager::Button::Back) && mappedInput.getHeldTime() >= ReaderUtils::GO_HOME_MS) {
-    activityManager.goToFileBrowser(book ? book->getFolder() : "");
+  if (mappedInput.wasLongPressed(MappedInputManager::Button::Back, ReaderUtils::GO_HOME_MS)) {
+    // The file browser opens on the manga's folder, not on the book entry.
+    const ButtonShortcut shortcut = button_shortcut::fromLongPressAction(SETTINGS.longPressBackAction);
+    if (shortcut == ButtonShortcut::FileBrowser) {
+      activityManager.goToFileBrowser(book ? book->getFolder() : "");
+    } else if (shortcut == ButtonShortcut::Home) {
+      onGoHome();
+    } else if (button_shortcut::isGlobal(shortcut)) {
+      mappedInput.requestGlobalShortcut(shortcut);
+    }
     return;
   }
 
-  // The reading surface ignores the left-edge Back swipe, as ReaderUtils::handleBackNavigation
+  // The reading surface ignores the left-edge Back swipe, as ReaderActivity::handleBackNavigation
   // does for the other readers: in swipe mode it turns the page.
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) && !mappedInput.wasBackGesture() &&
       mappedInput.getHeldTime() < ReaderUtils::GO_HOME_MS) {
@@ -747,7 +755,7 @@ void MangaReaderActivity::loop() {
   // With the toggle on, the left button advances -- into the panels and on through the pages --
   // and the right button goes back, matching how manga is read.
   const bool reversedTurn = SETTINGS.reversePageTurn != 0;
-  auto [prevTriggered, nextTriggered, fromTilt] =
+  auto [prevTriggered, nextTriggered, fromTilt, fromSide] =
       ReaderUtils::detectPageTurnForOrientation(mappedInput, reversedTurn, SETTINGS.orientation);
   prevTriggered = prevTriggered || touch.prev;
   nextTriggered = nextTriggered || touch.next;

@@ -7,15 +7,16 @@
 
 class ButtonRemapActivity final : public Activity, private UiAppHost {
  public:
-  explicit ButtonRemapActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-      : Activity("ButtonRemap", renderer, mappedInput), UiAppHost(renderer) {}
+  // readerMode: edit the reader-only mapping (readerFrontButton*) instead of the system one.
+  explicit ButtonRemapActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const bool readerMode = false)
+      : Activity("ButtonRemap", renderer, mappedInput), UiAppHost(renderer), readerMode(readerMode) {}
 
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
 
  private:
-  // Rendering task state.
+  const bool readerMode;
 
   // Index of the logical role currently awaiting input.
   uint8_t currentStep = 0;

@@ -116,7 +116,7 @@ void ReaderSettingsActivity::rebuildSettingsLists() {
         readerSettings.reserve(settings.size() + 4);
         break;
       case 2:
-        controlsSettings.reserve(settings.size() + 3);
+        controlsSettings.reserve(settings.size() + 4);
         break;
       case 3:
         systemSettings.reserve(settings.size() + 9);
@@ -135,10 +135,7 @@ void ReaderSettingsActivity::rebuildSettingsLists() {
     // key configures that menu from its own screen, and the footnote-return toggle only means
     // anything while the power button is set to Footnotes.
     if (BoardConfig::hasHomeKey() && setting.valuePtr == &CrossPointSettings::longPressMenuFunction) continue;
-    if (setting.valuePtr == &CrossPointSettings::pwrBtnFootnoteBack &&
-        SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::FOOTNOTES) {
-      continue;
-    }
+    if (setting.valuePtr == &CrossPointSettings::pwrBtnFootnoteBack && !footnoteShortcutBound()) continue;
     if (setting.category == StrId::STR_CAT_DISPLAY) {
       // The sunlight fading fix is a grayscale-waveform compensation that does
       // not apply on the X4 Pro / X4 Classic (plain OTP waveform, same panels).
@@ -183,26 +180,30 @@ void ReaderSettingsActivity::rebuildSettingsLists() {
     submenuSettings.insert(submenuSettings.begin() + 1,
                            SettingInfo::Action(StrId::STR_LIBRARY_REBUILD, SettingAction::RebuildLibraryIndex));
   }
+  // The two remap screens lead the Front Buttons sub-screen.
+  if (submenuCategory == StrId::STR_FRONT_BUTTONS && !BoardConfig::hasTouch()) {
+    submenuSettings.insert(
+        submenuSettings.begin(),
+        {SettingInfo::Action(StrId::STR_REMAP_FRONT_BUTTONS, SettingAction::RemapFrontButtons),
+         SettingInfo::Action(StrId::STR_REMAP_FRONT_BUTTONS_READER, SettingAction::RemapReaderFrontButtons)});
+  }
   if (!isSubmenu() && (!finishOnBack || selectedCategoryIndex == 0)) {
     displaySettings.insert(displaySettings.begin(),
                            SettingInfo::Action(StrId::STR_CAT_SLEEP, SettingAction::SleepSettings));
     displaySettings.insert(displaySettings.begin(),
                            SettingInfo::Action(StrId::STR_CAT_LIBRARY, SettingAction::LibrarySettings));
   }
-  // Controls action rows, in display order above the toggles: the sub-screens first, then the
-  // per-board button configurators. Inserted at begin() in reverse so the list reads this way.
+  // Controls action rows above the toggles: the Home key's gestures, then the button sub-screens.
   if (!finishOnBack || selectedCategoryIndex == 2) {
+    if (!isSubmenu()) {
+      controlsSettings.insert(controlsSettings.begin(),
+                              {SettingInfo::Action(StrId::STR_FRONT_BUTTONS, SettingAction::FrontButtonsSettings),
+                               SettingInfo::Action(StrId::STR_SIDE_BUTTONS, SettingAction::SideButtonsSettings),
+                               SettingInfo::Action(StrId::STR_POWER_BUTTON, SettingAction::PowerButtonSettings)});
+    }
     if (BoardConfig::hasHomeKey()) {
       controlsSettings.insert(controlsSettings.begin(),
                               SettingInfo::Action(StrId::STR_HOME_BUTTON, SettingAction::HomeButton));
-    }
-    if (!BoardConfig::hasTouch()) {
-      controlsSettings.insert(controlsSettings.begin(),
-                              SettingInfo::Action(StrId::STR_REMAP_FRONT_BUTTONS, SettingAction::RemapFrontButtons));
-    }
-    if (!isSubmenu()) {
-      controlsSettings.insert(controlsSettings.begin(),
-                              SettingInfo::Action(StrId::STR_CAT_SHORTCUTS, SettingAction::ShortcutsSettings));
     }
   }
   if (!finishOnBack || selectedCategoryIndex == 3) {
@@ -590,11 +591,14 @@ void ReaderSettingsActivity::toggleCurrentSetting() {
     switch (setting.action) {
       case SettingAction::LibrarySettings:
       case SettingAction::SleepSettings:
-      case SettingAction::ShortcutsSettings: {
+      case SettingAction::FrontButtonsSettings:
+      case SettingAction::SideButtonsSettings:
+      case SettingAction::PowerButtonSettings: {
         // Same screen, one category. finishOnBack so Back returns here rather than to Home.
         const StrId category = setting.action == SettingAction::LibrarySettings ? StrId::STR_CAT_LIBRARY
-                               : setting.action == SettingAction::SleepSettings ? StrId::STR_CAT_SLEEP
-                                                                                : StrId::STR_CAT_SHORTCUTS;
+                               : setting.action == SettingAction::SleepSettings
+                                   ? StrId::STR_CAT_SLEEP
+                                   : buttonSubScreenCategory(setting.action);
         startActivityForResult(std::make_unique<ReaderSettingsActivity>(
                                    renderer, mappedInput, /*initialCategory=*/0, /*finishOnBack=*/true, CjkScript::None,
                                    std::string{}, /*showReaderToggles=*/false,
@@ -617,7 +621,10 @@ void ReaderSettingsActivity::toggleCurrentSetting() {
         return;
       }
       case SettingAction::RemapFrontButtons:
-        startActivityForResult(std::make_unique<ButtonRemapActivity>(renderer, mappedInput), resultHandler);
+      case SettingAction::RemapReaderFrontButtons:
+        startActivityForResult(std::make_unique<ButtonRemapActivity>(
+                                   renderer, mappedInput, setting.action == SettingAction::RemapReaderFrontButtons),
+                               resultHandler);
         break;
       case SettingAction::CustomiseStatusBar:
         startActivityForResult(std::make_unique<StatusBarSettingsActivity>(renderer, mappedInput), resultHandler);

@@ -221,10 +221,11 @@
 
   function updateSettingsVisibility() {
     const shortPwrBtnVal = getControlValue('shortPwrBtn');
+    const longPwrBtnVal = getControlValue('longPwrBtn');
     const pwrBtnFootnoteBackRow = document.getElementById('row-setting-pwrBtnFootnoteBack');
     if (pwrBtnFootnoteBackRow) {
-      // The API sends menu slots; Links and footnotes is the sixth entry of shortPowerButtonOrder().
-      if (shortPwrBtnVal === 5) {
+      // The API sends menu slots; Links and footnotes is the sixth entry of powerButtonOrder().
+      if (shortPwrBtnVal === 5 || longPwrBtnVal === 5) {
         pwrBtnFootnoteBackRow.style.display = '';
       } else {
         pwrBtnFootnoteBackRow.style.display = 'none';
@@ -234,7 +235,7 @@
 
   function handleSettingChanged(key) {
     syncQuickResumeTimeoutForSleepScreen(key === 'sleepScreen', key === 'quickResumeSleepScreen');
-    if (key === 'shortPwrBtn') {
+    if (key === 'shortPwrBtn' || key === 'longPwrBtn') {
       updateSettingsVisibility();
     }
     markChanged();

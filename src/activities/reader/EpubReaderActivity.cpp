@@ -1469,7 +1469,9 @@ void EpubReaderActivity::readerLoop() {
         return;
       case CrossPointSettings::LP_MENU_READER_MENU:
       case CrossPointSettings::LP_MENU_DISABLED:
+        break;
       default:
+        if (runShortcut(button_shortcut::fromLongPressAction(SETTINGS.longPressMenuFunction))) return;
         break;
     }
   }
@@ -1684,7 +1686,8 @@ void EpubReaderActivity::readerLoop() {
     return;
   }
 
-  auto [prevTriggered, nextTriggered, fromTilt] = ReaderUtils::detectPageTurn(mappedInput, useReversedPageTurn());
+  auto [prevTriggered, nextTriggered, fromTilt, fromSide] =
+      ReaderUtils::detectPageTurn(mappedInput, useReversedPageTurn());
   prevTriggered = prevTriggered || touch.prev;
   nextTriggered = nextTriggered || touch.next;
   if (!prevTriggered && !nextTriggered) {
@@ -1701,7 +1704,33 @@ void EpubReaderActivity::readerLoop() {
 
   const unsigned long heldMs = (touch.prev || touch.next) ? touch.heldMs : mappedInput.getHeldTime();
   const bool longPress = !fromTilt && heldMs >= ReaderUtils::SKIP_HOLD_MS;
-  if (longPress && SETTINGS.longPressButtonBehavior == SETTINGS.CHAPTER_SKIP) {
+  // The side buttons have their own hold setting (CrossInk's numbering); the front pair and touch
+  // use the page-button one.
+  uint8_t holdBehavior = SETTINGS.longPressButtonBehavior;
+  if (fromSide && !touch.prev && !touch.next) {
+    switch (SETTINGS.sideButtonLongPress) {
+      case CrossPointSettings::SIDE_LONG_CHAPTER_SKIP:
+        holdBehavior = CrossPointSettings::CHAPTER_SKIP;
+        break;
+      case CrossPointSettings::SIDE_LONG_FONT_SIZE:
+        holdBehavior = CrossPointSettings::FONT_SIZE_CHANGE;
+        break;
+      case CrossPointSettings::SIDE_LONG_ORIENTATION_CHANGE:
+        holdBehavior = CrossPointSettings::ORIENTATION_CHANGE;
+        break;
+      default:
+        holdBehavior = CrossPointSettings::OFF;
+        break;
+    }
+  }
+  if (longPress && holdBehavior == CrossPointSettings::FONT_SIZE_CHANGE) {
+    // Front pair: next is larger. Side pair: the upper button (previous) is larger, as in CrossInk.
+    const bool larger = fromSide ? prevTriggered : nextTriggered;
+    changeTextControl(TextControl::Size, -1, larger ? 1 : -1);
+    if (touch.prev || touch.next) haptic_feedback::touchAction(true);
+    return;
+  }
+  if (longPress && holdBehavior == CrossPointSettings::CHAPTER_SKIP) {
     const int curPage = verticalSection ? verticalSection->currentPage : (section ? section->currentPage : 0);
     if (!nextTriggered && (section || verticalSection) && curPage > 0) {
       if (verticalSection)
@@ -1731,10 +1760,12 @@ void EpubReaderActivity::readerLoop() {
     return;
   }
 
-  if (longPress && SETTINGS.longPressButtonBehavior == SETTINGS.ORIENTATION_CHANGE) {
+  if (longPress && holdBehavior == CrossPointSettings::ORIENTATION_CHANGE) {
+    // Side pair: the upper button turns counter-clockwise, as the front pair's next does.
+    const bool counterClockwise = fromSide ? prevTriggered : nextTriggered;
     const uint8_t newOrientation =
-        nextTriggered ? (SETTINGS.orientation - 1 + SETTINGS.ORIENTATION_COUNT) % SETTINGS.ORIENTATION_COUNT
-                      : (SETTINGS.orientation + 1) % SETTINGS.ORIENTATION_COUNT;
+        counterClockwise ? (SETTINGS.orientation - 1 + SETTINGS.ORIENTATION_COUNT) % SETTINGS.ORIENTATION_COUNT
+                         : (SETTINGS.orientation + 1) % SETTINGS.ORIENTATION_COUNT;
     applyOrientation(newOrientation);
     if (touch.prev || touch.next) haptic_feedback::touchAction(true);
     requestUpdate();
@@ -2471,8 +2502,11 @@ unsigned long EpubReaderActivity::confirmLongPressThreshold() const {
       return KOREADER_STORE.hasCredentials() ? ReaderUtils::GO_HOME_MS : 0;
     case CrossPointSettings::LP_MENU_READER_MENU:
     case CrossPointSettings::LP_MENU_DISABLED:
-    default:
       return 0;
+    default:
+      return SETTINGS.longPressMenuFunction < CrossPointSettings::LONG_PRESS_MENU_FUNCTION_COUNT
+                 ? ReaderUtils::BOOKMARK_HOLD_MS
+                 : 0;
   }
 }
 
@@ -7908,6 +7942,112 @@ void EpubReaderActivity::loadCachedBookmarks() {
 
   BookmarkFile::load(epub->getPath(), cachedBookmarks);
   updateBookmarkFlag();
+}
+
+// Button shortcuts this reader runs itself; the rest go to ReaderActivity.
+bool EpubReaderActivity::runShortcut(const ButtonShortcut shortcut) {
+  switch (shortcut) {
+    case ButtonShortcut::Footnotes:
+      if (footnoteDepth > 0 && SETTINGS.pwrBtnFootnoteBack) {
+        restoreSavedPosition();
+      } else {
+        openFootnotesPanel();
+      }
+      return true;
+    case ButtonShortcut::WordLookup:
+      openDictionaryWordSelect(/*pageOnScreen=*/true);
+      return true;
+    case ButtonShortcut::CreateClipping:
+      startClipSelection();
+      return true;
+    case ButtonShortcut::Bookmark:
+      addBookmark();
+      showBookmarkMessage = true;
+      bookmarkMessageTime = millis();
+      requestUpdate();
+      return true;
+    case ButtonShortcut::KoSync:
+      launchKOReaderSync();
+      return true;
+    case ButtonShortcut::ReaderMenu:
+      if (usesToolbarMenu() && (section || verticalSection)) {
+        openOverlay(Overlay::Toolbar);
+      } else {
+        openReaderMenu();
+      }
+      return true;
+    case ButtonShortcut::ChangeFont:
+      cycleFontFamily();
+      return true;
+    case ButtonShortcut::FocusReading:
+      changeTextControl(TextControl::FocusReading, -1, 0);
+      return true;
+    case ButtonShortcut::NightMode:
+      SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;
+      SETTINGS.saveToFile();
+      requestUpdate();
+      return true;
+    case ButtonShortcut::AutoPageTurn:
+      // Each press steps to the next rate, wrapping round to Off.
+      autoTurnOption = (autoTurnOption + 1) % static_cast<int>(std::size(PAGE_TURN_RATES));
+      toggleAutoPageTurn(static_cast<uint8_t>(autoTurnOption));
+      requestUpdate();
+      return true;
+    case ButtonShortcut::TiltPageTurn:
+      if (!halTiltSensor.isAvailable()) return true;
+      SETTINGS.tiltPageTurn = SETTINGS.tiltPageTurn == CrossPointSettings::TILT_OFF ? CrossPointSettings::TILT_NORMAL
+                                                                                    : CrossPointSettings::TILT_OFF;
+      SETTINGS.saveToFile();
+      showToast(SETTINGS.tiltPageTurn ? StrId::STR_TILT_TURN_ON : StrId::STR_TILT_TURN_OFF);
+      return true;
+    case ButtonShortcut::MarkFinished:
+      showToast(toggleFinished() ? StrId::STR_MARKED_FINISHED : StrId::STR_MARKED_UNFINISHED);
+      return true;
+    default:
+      return ReaderActivity::runShortcut(shortcut);
+  }
+}
+
+// A short message over the page, cleared by the loop after BOOKMARK_MESSAGE_DURATION_MS.
+void EpubReaderActivity::showToast(const StrId message) {
+  clippingMessage = message;
+  showClippingMessage = true;
+  clippingMessageTime = millis();
+  requestUpdate();
+}
+
+// Change Font: the next installed family, in the font picker's order.
+void EpubReaderActivity::cycleFontFamily() {
+  const auto& registry = sdFontSystem.registry();
+  // Family names sorted by their picker label; "" is the built-in Noto Serif.
+  struct Family {
+    std::string label;
+    std::string name;
+  };
+  std::vector<Family> fonts;
+  fonts.reserve(registry.getFamilies().size() + 1);
+  fonts.push_back({tr(STR_NOTO_SERIF), ""});
+  for (const auto& f : registry.getFamilies()) {
+    if (SdCardFontSystem::isHiddenCjkExtension(f.name, &registry)) continue;
+    if (SdCardFontSystem::isCoverageVariant(f.name, &registry)) continue;
+    fonts.push_back({SdCardFontSystem::pickerLabel(f.name, &registry), f.name});
+  }
+  if (fonts.size() < 2) return;
+  std::sort(fonts.begin(), fonts.end(),
+            [](const Family& a, const Family& b) { return strcasecmp(a.label.c_str(), b.label.c_str()) < 0; });
+  size_t current = 0;
+  for (size_t i = 0; i < fonts.size(); ++i) {
+    if (fonts[i].name == SETTINGS.sdFontFamilyName) current = i;
+  }
+  const std::string& next = fonts[(current + 1) % fonts.size()].name;
+  if (next.empty()) {
+    SETTINGS.fontFamily = CrossPointSettings::NOTOSERIF;
+    SETTINGS.sdFontFamilyName[0] = '\0';
+  } else {
+    strncpy(SETTINGS.sdFontFamilyName, next.c_str(), sizeof(SETTINGS.sdFontFamilyName) - 1);
+    SETTINGS.sdFontFamilyName[sizeof(SETTINGS.sdFontFamilyName) - 1] = '\0';
+  }
+  applyTextSettingLive();
 }
 
 void EpubReaderActivity::addBookmark() {

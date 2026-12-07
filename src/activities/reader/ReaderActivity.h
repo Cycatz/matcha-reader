@@ -9,6 +9,7 @@
 #include "ReaderSessionReporter.h"
 #include "ReadingPace.h"
 #include "activities/Activity.h"
+#include "util/ButtonShortcuts.h"
 
 class ReaderActivity : public Activity {
   friend class ActivityManager;  // turns pages for a Bluetooth remote (ActivityManager::remoteTurn)
@@ -98,6 +99,11 @@ class ReaderActivity : public Activity {
 
   void clearEndOfBookOptionsIfNeeded();
   bool handleBackNavigation();
+  // Runs a button shortcut in this book; false when this reader has no such action. The global
+  // ones go back to main.cpp. A reader with more actions (EPUB) overrides this.
+  virtual bool runShortcut(ButtonShortcut shortcut);
+  // Mark as Finished, as a shortcut: flips the book's finished state and returns the new one.
+  bool toggleFinished();
   /** True while the end-of-book suggestion menu is on screen and owning input. */
   bool endOfBookMenuActive() const;
   /** True while a toolbar, panel or menu over the page owns the device keys: a remote turn is refused. */

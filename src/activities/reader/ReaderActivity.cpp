@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "BookReadingStats.h"
 #include "BookStats.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -18,7 +19,9 @@
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
 #include "XtcReaderActivity.h"
+#include "activities/home/BookStatsActivity.h"
 #include "activities/util/BmpViewerActivity.h"
+#include "components/BookActionsMenu.h"
 #include "components/SyncedPositionPrompt.h"
 #include "util/BookProgress.h"
 #include "util/PluginEvents.h"
@@ -211,6 +214,13 @@ void ReaderActivity::loop() {
       return;
     }
   }
+  // A power shortcut for the book (main.cpp has already run the global ones). A panel or menu
+  // over the page keeps it.
+  const ButtonShortcut shortcut = mappedInput.firedShortcut();
+  if (shortcut != ButtonShortcut::None && !inputOverPage()) {
+    mappedInput.clearFiredShortcut();
+    if (runShortcut(shortcut)) return;
+  }
   readerLoop();
 }
 
@@ -222,9 +232,60 @@ void ReaderActivity::clearEndOfBookOptionsIfNeeded() {
   endOfBookOptions.reset();
 }
 
+// Short Back goes home, or to the file browser with Short Back to File Browser on. A hold runs
+// Long-Press Back.
 bool ReaderActivity::handleBackNavigation() {
-  return ReaderUtils::handleBackNavigation(mappedInput, activityManager, bookPath.c_str(),
-                                           {this, [](void* ctx) { static_cast<ReaderActivity*>(ctx)->onGoHome(); }});
+  // The reading surface deliberately has no left-edge swipe-to-exit path: in swipe page-turn mode a
+  // right swipe must page back instead. Physical Back buttons are unaffected.
+  if (mappedInput.wasBackGesture()) return false;
+  const bool held = mappedInput.wasLongPressed(MappedInputManager::Button::Back, ReaderUtils::GO_BACK_OR_HOME_MS);
+  if (!held && !mappedInput.wasReleased(MappedInputManager::Button::Back)) return false;
+  if (held) {
+    runShortcut(button_shortcut::fromLongPressAction(SETTINGS.longPressBackAction));
+  } else if (SETTINGS.backShortToFileBrowser) {
+    activityManager.goToFileBrowser(bookPath);
+  } else {
+    onGoHome();
+  }
+  return true;
+}
+
+bool ReaderActivity::toggleFinished() {
+  const bool finished = !(BookReadingStats::tracksBook(bookPath) &&
+                          BookReadingStats::load(BookReadingStats::dirForBook(bookPath)).isCompleted);
+  BookActionsMenu::setFinished(bookPath, finished);
+  return finished;
+}
+
+bool ReaderActivity::runShortcut(const ButtonShortcut shortcut) {
+  if (button_shortcut::isGlobal(shortcut)) {
+    mappedInput.requestGlobalShortcut(shortcut);
+    return true;
+  }
+  switch (shortcut) {
+    case ButtonShortcut::NextPage:
+    case ButtonShortcut::PrevPage: {
+      const bool forward = shortcut == ButtonShortcut::NextPage;
+      notePageTurn(forward, pageTurn(forward));
+      return true;
+    }
+    case ButtonShortcut::FileBrowser:
+      activityManager.goToFileBrowser(bookPath);
+      return true;
+    case ButtonShortcut::Home:
+      onGoHome();
+      return true;
+    case ButtonShortcut::ReadingStats:
+      BookStatsActivity::openFor(*this, renderer, mappedInput, bookPath, getBookTitle(),
+                                 [this](const ActivityResult&) { requestUpdate(); });
+      return true;
+    case ButtonShortcut::MarkFinished:
+      toggleFinished();
+      requestUpdate();
+      return true;
+    default:
+      return false;
+  }
 }
 
 bool ReaderActivity::endOfBookMenuActive() const {

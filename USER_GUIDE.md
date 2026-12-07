@@ -105,7 +105,7 @@ While reading, you can also press **Confirm** to open the reader menu and choose
 
 ### Syncing the Clock
 
-Set **Power + Up** in **Settings → Controls → Shortcuts** to **Sync Clock**. It is off by default. After that, pressing **Power** and **Side Up** together sets the clock from the internet, on any screen. **Sync Clock** is also offered for the power button, the side buttons and the Home key gestures.
+Set **Power + Up** in **Settings → Controls → Power Button** to **Sync Clock**. It is off by default. After that, pressing **Power** and **Side Up** together sets the clock from the internet, on any screen. **Sync Clock** is also offered for the power button, the side buttons and the Home key gestures.
 
 * If Wi-Fi is not connected, the network list opens first.
 * When the new time appears, press **Back**. If you started in a book, you go back to the book.
@@ -124,7 +124,7 @@ The X4 Pro and the M5Stack Paper Mono have a built-in light. On the X4 Pro you c
 * **Turn the light on or off:** Tap the **Light** button in the row of quick buttons, or press **Confirm**. The same row also has buttons for **Night Mode**, a screen refresh, screen rotation and touch controls, and on devices with Bluetooth a button that turns the Bluetooth page turner on or off.
 * **Use the buttons:** While the panel is open, **Side Up**/**Side Down**, **Left**/**Right** and the page-turn buttons change the brightness. Hold a button to keep changing it. On devices with side buttons on the edge, the upper button always makes the light brighter.
 * **Close the panel:** Swipe up, tap below the panel, or press **Back**.
-* **Quick on/off (X4 Pro only):** Double-click **Power**. This shortcut is **Double-Click Power for Light** in **Settings → Controls → Shortcuts** and is on by default.
+* **Quick on/off (X4 Pro only):** Double-click **Power**. This shortcut is **Double-Click Power for Light** in **Settings → Controls → Power Button** and is on by default.
 
 > [!NOTE]
 > Brightness and warmth are not in **[Display Settings](#362-display)** on purpose. The pull-down panel is the only place to change them.
@@ -139,7 +139,7 @@ If the light stays off after the device wakes from sleep, check **Restore Light 
 
 **Hold the Power button for about half a second** to turn the device on or off.
 
-To turn the device off with a short press instead, set **Short Power Button Click** to **Sleep** in **Settings → Controls → Shortcuts** (see **[Controls Settings](#367-controls)**).
+To turn the device off with a short press instead, set **Short Power Button Click** to **Sleep** in **Settings → Controls → Power Button** (see **[Controls Settings](#367-controls)**).
 
 To restart a frozen device, or after a firmware update, press and release **Reset**, then quickly press and hold **Power** for a few seconds.
 
@@ -623,20 +623,29 @@ to that book only.
 
 Which rows you see depends on your device. Touch devices hide the rows that only make sense with front buttons.
 
-- **Shortcuts**: Opens the button shortcuts, in this order. Each one is described further down.
-  - **Home Button Gestures** (devices with a Home key)
-  - **Long-Press Button Behavior**
-  - **Long-Press Menu** (button devices)
-  - **Power + Up**
-  - **Double-Click Power for Light** (X4 Pro)
-  - **Short Power Button Click**
-  - **Tilt Page Turn** (devices with a motion sensor, e.g. the X3)
-  - **Quick return from links** (only while **Short Power Button Click** is **Links and footnotes**)
-  - **Upper Side Button in Reader** and **Lower Side Button in Reader**
-  - **Slide Switch** (BOOX Picco): what the slide switch controls: **Frontlight**, **Night Mode** or **Touch Reader Controls**
-  - **Short Back to File Browser** (button devices)
+- **Home Button Gestures** (devices with a Home key): see below.
 
-- **Remap Front Buttons** (button devices): Choose what each button below the screen does.
+- **Front Buttons**, **Side Buttons** and **Power Button**: Open the button settings, in this order. Each one is
+  described further down.
+  - **Front Buttons**: **Remap Front Buttons** and **Remap Front Buttons in Reader** (button devices), **Orient
+    Front Buttons** (button devices), **Long-Press Button Behavior**, **Long-Press Menu** (button devices),
+    **Long-Press Back** and **Short Back to File Browser** (button devices).
+  - **Side Buttons**: **Upper Side Button in Reader**, **Lower Side Button in Reader**, **Orient Side Buttons**
+    (button devices) and **Long-Press Side Buttons**.
+  - **Power Button**: **Short Power Button Click**, **Long Power Button Press**, **Power + Up**, **Quick return from
+    links** (only while a button is set to **Links and footnotes**) and **Double-Click Power for Light** (X4 Pro).
+
+- **Tilt Page Turn** (devices with a motion sensor, e.g. the X3).
+
+- **Slide Switch** (BOOX Picco): what the slide switch controls: **Frontlight**, **Night Mode** or **Touch Reader
+  Controls**.
+
+- **Remap Front Buttons** (button devices, in Front Buttons): Choose what each button below the screen does. Press
+  the button you want for **Back**, then **Confirm**, **Left** and **Right**. **Side Up** resets the default layout,
+  **Side Down** cancels.
+
+- **Remap Front Buttons in Reader** (button devices, in Front Buttons): The same, but only while a book is open. Until
+  you set it, the reader uses the layout above. **Side Up** on this screen goes back to that layout.
 
 - **Haptic Feedback** (off by default, devices with a vibration motor only): A short buzz when the device accepts a
   touch.
@@ -647,10 +656,16 @@ Which rows you see depends on your device. Touch devices hide the rows that only
 
 - **Haptic Intensity**: **Low**, **Medium** or **High** (default).
 
-- **Orient Front Buttons** (on by default, button devices): Arrow buttons follow the direction you see on screen when
-  you turn the device, and their hints change to match. In landscape the front buttons move up and down and the side
-  buttons move left and right. Switch it off to keep every button as it works in portrait. Touch devices always
-  follow the screen.
+- **Orient Front Buttons** (button devices, in Front Buttons): How the front buttons follow a turned screen while
+  reading. Touch devices always follow the screen.
+  - **Off**: every button works as it does in portrait.
+  - **Page Buttons** (default): the arrow buttons follow the direction you see on screen, and their hints change to
+    match. In landscape the front buttons move up and down.
+  - **All Buttons**: as **Page Buttons**, and upside down the whole row is read from the other end, so **Back** is on
+    your left again.
+
+- **Orient Side Buttons** (on by default, button devices, in Side Buttons): The side buttons swap when the turned
+  screen puts the upper button at the bottom. Switch it off to keep the upper button as previous page.
 
 - **Reversed page turn (Vertical & Manga)** (off by default): Swaps the page-turn direction for the two kinds of
   book read right to left.
@@ -665,7 +680,7 @@ Which rows you see depends on your device. Touch devices hide the rows that only
 - **Back Resumes Last Book** (off by default; X3, X4 and X4 Classic): On the Home screen, **Back** reopens the book
   you read last, and its hint reads **Resume**.
 
-- **Upper / Lower Side Button in Reader** (in Shortcuts): What each side button does while reading. On the X4 Pro and
+- **Upper / Lower Side Button in Reader** (in Side Buttons): What each side button does while reading. On the X4 Pro and
   X4 Classic the rows are called **Left** and **Right Side Button in Reader**.
   - Options: **Default** (previous page on the upper button, next page on the lower), **Off**, **Previous Page**,
     **Next Page**, **Sleep**, **Refresh Screen**, **Links and footnotes**, **Word Lookup**, **Create Clipping**,
@@ -675,16 +690,25 @@ Which rows you see depends on your device. Touch devices hide the rows that only
   - A button set to **Word Lookup** starts word selection on the first press, looks up the word on the second, and
     closes the definition on the third.
   - **Reversed page turn** does not change a button you set yourself. **Next Page** always goes forward.
+  - CrossInk's **Side Button Layout** maps to these two rows: **Prev/Next** is **Default** on both, **Next/Prev** is
+    **Next Page** and **Previous Page**, **Next/Next** is **Next Page** on both, and **Disabled** is **Off** on both.
+
+- **Long-Press Side Buttons** (in Side Buttons): What holding a side button does while reading.
+  - **Off** (default): nothing extra, and the page turns as soon as you press.
+  - **Chapter Skip**: as for the front buttons below.
+  - **Orientation Change**: the upper button turns the screen one way, the lower button the other way.
+  - **Font Size Change**: the upper button makes the text larger, the lower button smaller.
 
 - **Home Button Gestures** (devices with a Home key): What a tap, a double tap and a long press on the Home key
   do. Each can be **Off**, **Home**, **Page Turn**, **Refresh Screen**, **Links and footnotes**,
   **Confirm**, **KOSync**, **Bookmark**, **Dictionary**, **Reader Menu**, **Toggle Frontlight**, **Create
   Clipping**, **Sync Insights & Clock** or **Sync Clock**. A tap is **Home** by default.
 
-- **Long-Press Button Behavior**: What holding a page-turn button does.
+- **Long-Press Button Behavior** (in Front Buttons): What holding a front page-turn button does.
   - **Off** (default): nothing extra.
   - **Chapter Skip**: jumps to the next chapter, or back to the start of the chapter, then to the previous one.
   - **Orientation Change**: turns the screen to the next orientation.
+  - **Font Size Change**: the next-page button makes the text larger, the previous-page button smaller.
 
 - **Long-Press Menu** (button devices): What holding **Confirm** does while reading. A short press always opens the
   reader menu.
@@ -694,6 +718,12 @@ Which rows you see depends on your device. Touch devices hide the rows that only
   - **Dictionary**: hold about 0.4 seconds to pick a word to look up (see [docs/dictionary.md](docs/dictionary.md)).
   - **Create Clipping**: hold about 0.4 seconds to start selecting a clipping.
   - **Links and footnotes**: hold about 0.4 seconds to open the page's links and footnotes.
+  - The other choices are the **[button actions](#button-actions)** below, run after about 0.4 seconds.
+
+- **Long-Press Back** (in Front Buttons): What holding **Back** for one second does while reading. **Browse Files**
+  (default) opens the file browser at the book. **Home** goes Home. **Off** does nothing. Every choice of
+  **Long-Press Menu** is offered too. A short press goes Home, or to the file browser with **Short Back to File
+  Browser** on.
 
 - **Power + Up** (off by default): What pressing Power and the upper side button together does. The options are those
   of the side buttons, without **Default**. **Sleep**, **Refresh Screen** and the syncs work on any screen; the
@@ -718,8 +748,34 @@ Which rows you see depends on your device. Touch devices hide the rows that only
     device restarts at the end; started in a book, it reopens the book.
   - **Sync Clock**: sets the clock from the internet.
   - **Confirm** (touch devices only): works like a Confirm button.
-  - **Bookmark**, **KOSync** and **Reader Menu** (touch devices without a Home key): add or remove a bookmark, start
-    a sync, or open the reader menu.
+  - **Bookmark** and **KOSync**: while reading, add or remove a bookmark, or start a sync.
+  - **Reader Menu** (touch devices without a Home key): opens the reader menu.
+  - The **[button actions](#button-actions)** below.
+
+- **Long Power Button Press** (in Power Button): What holding the power button for about half a second does. The
+  choices are those of **Short Power Button Click**, without **Confirm**.
+  - **Sleep** (default): switches the device off, as before.
+  - Any other choice runs it instead, once per hold. To switch off, set **Short Power Button Click** to **Sleep**, or
+    let the device go to sleep on its own.
+
+- <a id="button-actions"></a>**Button actions**: Besides the actions above, the power button, **Long-Press Menu** and
+  **Long-Press Back** offer these (most of them came from CrossInk):
+  - **Sleep** and **Refresh Screen**: as above.
+  - **Change Font**: switches to the next installed font.
+  - **Focus Reading**: switches Focus Reading on or off (CrossInk's "Bionic Reading").
+  - **Night Mode**: switches Night Mode on or off (CrossInk's "Dark Mode").
+  - **Mark as Finished**: marks the book finished, or not finished if it already is. A short message says which.
+  - **View Insights**: opens the book's reading stats (CrossInk's "Reading Stats").
+  - **Take screenshot**: saves the screen to the card, on any screen.
+  - **Auto Page Turn**: each press steps to the next automatic page-turn speed, then back to off.
+  - **Tilt Page Turn** (devices with a motion sensor): switches tilt page turning on or off.
+  - **Browse Files**: opens the file browser at the book.
+  - **Home** (long presses only): goes Home.
+  - **File Transfer**: opens File Transfer, on any screen. **Join a Network**, **Create Hotspot** and **Calibre
+    Wireless** open it straight in that mode.
+  - **Sync Insights & Clock** and **Sync Clock**: as above, on any screen.
+  - In XTC books, **Browse Files**, **Home**, **View Insights**, **Mark as Finished** and the page turns work; in manga
+    only **Browse Files**, **Home** and the actions that work on any screen. The others need an EPUB.
 
 - **Tilt Page Turn** (devices with a motion sensor): Tilt the device to turn pages: **Off** (default), **Normal** or
   **Inverted**.
@@ -744,11 +800,11 @@ Which rows you see depends on your device. Touch devices hide the rows that only
   tapping empty space in the centre opens the reader menu. In manga, holding inside a speech bubble still looks up
   the text.
 
-- **Quick return from links** (on by default, in Shortcuts): Only shown while **Short Power Button Click** is
-  **Links and footnotes**. A quick press of Power on a footnote page then takes you back, like the Back button.
+- **Quick return from links** (on by default, in Power Button): Only shown while a button or a long press is set to
+  **Links and footnotes**. Pressing it again on a footnote page then takes you back, like the Back button.
 
-- **Short Back to File Browser** (off by default, button devices): Swaps what Back does in a book. A short press
-  opens the file browser and a long press goes Home, instead of the other way round.
+- **Short Back to File Browser** (off by default, button devices, in Front Buttons): A short press of Back in a book
+  opens the file browser instead of going Home. A long press does what **Long-Press Back** says.
 
 #### 3.6.8 Connectivity
 
@@ -959,7 +1015,7 @@ To sync, press **Confirm** while reading to open the reader menu, then select **
 
 This works in every reader: EPUB, TXT and Markdown, XTC/XTCH and manga. An XTC or manga book syncs its page, the way KOReader syncs a PDF or CBZ. A manga also finds the position of the same title read as `Title.cbz`, `.epub`, `.pdf`, `.xtc` or `.xtch` on another device. Those files number their pages differently, so the reader then goes by the share of the book read, e.g. 40%.
 
-For a shortcut, set **Settings → Controls → Shortcuts → Long-Press Menu** to **KOSync**. Holding **Confirm** then starts a sync, in every reader. In XTC and manga, KOSync is the only Long-Press Menu choice that works.
+For a shortcut, set **Settings → Controls → Front Buttons → Long-Press Menu** to **KOSync**. Holding **Confirm** then starts a sync, in every reader. In XTC and manga, KOSync is the only Long-Press Menu choice that works.
 
 **Sync Behavior** decides what happens when the device and the server disagree:
 - **Smart Sync** (default for new setups) handles the easy cases on its own. It uploads your position when the server has none or when you are further ahead. It jumps to the server's position when that one is further ahead. If both already match, it confirms and changes nothing. It never asks, also not when you open a book.
@@ -1112,13 +1168,13 @@ When a book is open, the buttons switch to reading controls.
 
 On a touch device, **Next Page** and **Previous Page** in **Settings → Controls** choose whether taps, swipes or both turn the page.
 
-You can give each side button a different job (e.g. Sleep or Footnotes) in **Settings → Controls → Shortcuts**, under **Upper Side Button in Reader** and **Lower Side Button in Reader**. On the X4 Pro the two rows are called **Left Side Button in Reader** and **Right Side Button in Reader**.
+You can give each side button a different job (e.g. Sleep or Footnotes) in **Settings → Controls → Side Buttons**, under **Upper Side Button in Reader** and **Lower Side Button in Reader**. On the X4 Pro the two rows are called **Left Side Button in Reader** and **Right Side Button in Reader**.
 
-The Power button can turn pages too. Set **Short Power Button Click** (also in Shortcuts) to **Next Page** or **Previous Page**.
+The Power button can turn pages too. Set **Short Power Button Click** (in **Settings → Controls → Power Button**) to **Next Page** or **Previous Page**.
 
 ### Chapter Navigation
 
-To jump a whole chapter with a long press, open **Settings → Controls → Shortcuts** and set **Long-Press Button Behavior** to **Chapter Skip**. It is off by default.
+To jump a whole chapter with a long press, open **Settings → Controls → Front Buttons** and set **Long-Press Button Behavior** to **Chapter Skip**. It is off by default. The side buttons have their own setting, **Long-Press Side Buttons** in **Side Buttons**.
 
 With it on, hold **Right** (or **Side Down**) for about a second to go to the next chapter. Hold **Left** (or **Side Up**) to go back to the start of the chapter, and hold again to reach the previous one.
 
@@ -1130,7 +1186,7 @@ Auto Page Turn moves to the next page on its own, so you can read without touchi
 
 ### Tilt Page Turn (X3 only)
 
-The Xteink X3 can turn pages when you tilt it. Turn this on with **Tilt Page Turn** in **Settings → Controls → Shortcuts**. **Inverted** swaps the tilt directions. The setting only appears on devices with a motion sensor.
+The Xteink X3 can turn pages when you tilt it. Turn this on with **Tilt Page Turn** in **Settings → Controls**. **Inverted** swaps the tilt directions. The setting only appears on devices with a motion sensor.
 
 ### Images in Books
 
@@ -1160,7 +1216,7 @@ You can look up words with an offline dictionary on the SD card. To set it up:
 1. Copy a StarDict dictionary into the `/dictionaries/` folder (or `/.dictionaries/`, see [6.7](#67-dictionary-files-and-language-selection)).
 2. Select it in **Settings → Reader → Dictionary Settings → Fallback for other languages**. Inside a book, the same row in **Reader Settings** is called **Dictionary**.
 
-To look up a word with the buttons, choose **Look Up** in the **[Reader Menu](#5-reader-menu)**. Use **Left** and **Right** to highlight a word, then press **Confirm** to see its definition. On button-only devices you can also start a lookup by holding **Confirm**, if **Long-Press Menu** in **Settings → Controls → Shortcuts** is set to **Dictionary**.
+To look up a word with the buttons, choose **Look Up** in the **[Reader Menu](#5-reader-menu)**. Use **Left** and **Right** to highlight a word, then press **Confirm** to see its definition. On button-only devices you can also start a lookup by holding **Confirm**, if **Long-Press Menu** in **Settings → Controls → Front Buttons** is set to **Dictionary**.
 
 On a touch device, press and hold a word on the page. Its definition opens straight away. If your page turns use swipes only, a short tap on a word opens the definition and holding a word starts a clipping instead (see [3.6.7](#367-controls)). Page through a long definition with your page-turn gesture, and tap outside the card to close it.
 
@@ -1171,10 +1227,10 @@ See [docs/dictionary.md](docs/dictionary.md) for supported formats and where to 
 | Action                    | How                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------- |
 | **Go to Home**            | Press **Back**. The book closes and the **[Home](#31-home-screen)** screen opens.      |
-| **Go to Browse Files**    | Hold **Back** for about a second. The **[Browse Files](#33-browse-files-screen)** screen opens. |
+| **Go to Browse Files**    | Hold **Back** for about a second (the default of **Long-Press Back**). The **[Browse Files](#33-browse-files-screen)** screen opens. |
 | **Open the Reader Menu**  | Press **Confirm**. On a touch device, tap the middle of the page.                      |
 
-**Short Back to File Browser** in **Settings → Controls → Shortcuts** swaps the two **Back** actions.
+**Short Back to File Browser** in **Settings → Controls → Front Buttons** makes a short **Back** open the file browser. **Long-Press Back** sets what holding **Back** does.
 
 **Hold Confirm (button-only devices).** Holding **Confirm** does whatever **Long-Press Menu** is set to. The choices are **Bookmark** (adds or removes a bookmark), **KOSync** (opens KOReader Sync), **Dictionary** (starts a word lookup), **Create Clipping** (starts a text selection), **Links and footnotes** (opens the footnote panel) and **Off**, which is the default. A short press always opens the Reader Menu. Touch devices don't have this setting. There, the Power button or Home button shortcuts do these jobs.
 
@@ -1304,8 +1360,8 @@ Word Lookup shows the dictionary entry for a word on the page.
 - Open the reader menu and choose **Word Lookup**. It is listed for Japanese and Chinese books once their
   dictionary is installed.
 - On a touch device, hold your finger on a word. Its entry opens straight away.
-- For one-press access, go to **Settings → Controls → Shortcuts** and set **Short Power Button Click** to
-  **Word Lookup**. A side button can be set to **Word Lookup** on the same screen.
+- For one-press access, go to **Settings → Controls → Power Button** and set **Short Power Button Click** to
+  **Word Lookup**. A side button can be set to **Word Lookup** in **Side Buttons**.
 
 Lookup opens on the page you were reading, vertical or horizontal, with one word highlighted. On a touch device
 you can then tap any word to open its entry.

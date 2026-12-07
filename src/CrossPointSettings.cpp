@@ -159,6 +159,9 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   if (uiFontFamilyName[0] != '\0') {
     doc["uiFontFamilyName"] = uiFontFamilyName;
   }
+  if (cjkFallbackFamilyName[0] != '\0') {
+    doc["cjkFallbackFamilyName"] = cjkFallbackFamilyName;
+  }
   // A swapped-in profile is in the live fields; the Latin settings are the held ones.
   if (latinIsHeld) {
     doc["fontFamily"] = latinHeld.fontFamily;
@@ -403,6 +406,9 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   const char* ufn = doc["uiFontFamilyName"] | "";
   strncpy(uiFontFamilyName, ufn, sizeof(uiFontFamilyName) - 1);
   uiFontFamilyName[sizeof(uiFontFamilyName) - 1] = '\0';
+  const char* cfn = doc["cjkFallbackFamilyName"] | "";
+  strncpy(cjkFallbackFamilyName, cfn, sizeof(cjkFallbackFamilyName) - 1);
+  cjkFallbackFamilyName[sizeof(cjkFallbackFamilyName) - 1] = '\0';
   if (sdFontFamilyName[0] == '\0') {
     switch (storedFontFamily) {
       case LEGACY_NOTOSANS:

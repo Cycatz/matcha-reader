@@ -37,6 +37,9 @@ class SdCardFontSystem {
   void begin(GfxRenderer& renderer, const EpdFontFamily& small, const EpdFontFamily& ui10, const EpdFontFamily& ui12);
 
   /// True when the family can be the UI font: a .cpfont family with the 8, 10 and 12 pt cuts.
+  // True for a family that can stand in for CJK text: a Noto CJK cut, or a .cpfont family whose
+  // smallest file is at least 1 MB (a Latin cut is a few hundred KB). Reads the card: cold paths only.
+  static bool looksCjk(const SdCardFontFamilyInfo& family);
   static bool supportsUiFont(const SdCardFontFamilyInfo& family);
   /// Bind the UI fonts to an installed family, or to the built-ins (empty name). A family's
   /// missing glyphs come from the built-in UI font of the same size. Returns false on failure,
@@ -60,6 +63,8 @@ class SdCardFontSystem {
   /// while needed -- opening a non-CJK book must not pay the SD font load or hold its tables in
   /// RAM. Applies immediately (loads/unloads the fallback and recomputes the global fallback).
   void setCjkFallbackNeeded(GfxRenderer& renderer, CjkScript script);
+  // After the Chinese Fallback Font setting changes: drop the loaded companion and pick again.
+  void reloadCjkFallback(GfxRenderer& renderer);
 
   /// Home and the library lists: load the CJK companion for the UI alone, because a title on
   /// screen uses characters the built-in CJK subset lacks (Chinese titles, rare kanji). The

@@ -534,6 +534,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   char sdFontFamilyName[32] = "";
   // SD card family for menus and other UI text (empty = the built-in UI font)
   char uiFontFamilyName[32] = "";
+  // SD family that draws CJK text the reading font lacks (empty = Auto: books pair the reading
+  // font's style, menus use Noto Sans).
+  char cjkFallbackFamilyName[32] = "";
   // Fallback dictionary folder under /dictionaries (empty = no fallback)
   char dictionaryName[32] = "";
   // Master switch for all SD-card plugin discovery/execution. New installs keep

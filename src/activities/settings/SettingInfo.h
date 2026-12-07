@@ -33,6 +33,7 @@ enum class SettingAction {
   Plugins,
   KeyboardLayouts,
   UiFont,
+  CjkFallbackFont,
   HomeButton,
   LibrarySettings,
   SleepSettings,

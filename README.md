@@ -148,7 +148,7 @@ The Dashboard theme and sleep screen come from [CrossInk](https://github.com/uxj
 
 These stats use CrossInk's own files, so stats CrossInk recorded on the same card show up. They are separate from Insights and are not synced. See [Guide §3.1.2](USER_GUIDE.md#312-dashboard-theme).
 
-The interface font is [Inter](https://rsms.me/inter/) in every theme, as in CrossInk. Settings → Display → UI Font can switch it to an SD font family that has 8, 10 and 12 pt sizes.
+The interface font is [Inter](https://rsms.me/inter/) in every theme, as in CrossInk. Settings → Display → UI Font can switch it to an SD font family that has 8, 10 and 12 pt sizes. Settings → Display → Chinese Fallback Font picks the CJK font for characters the current font lacks.
 
 ### Also in this fork
 

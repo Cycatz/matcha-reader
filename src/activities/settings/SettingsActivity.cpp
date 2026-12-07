@@ -197,7 +197,10 @@ void SettingsActivity::rebuildSettings() {
     if (!belongsHere(setting)) continue;
     const bool isUiTheme = setting.nameId == StrId::STR_UI_THEME;
     settings.push_back(std::move(setting));
-    if (isUiTheme) settings.push_back(SettingInfo::Action(StrId::STR_UI_FONT, SettingAction::UiFont));
+    if (isUiTheme) {
+      settings.push_back(SettingInfo::Action(StrId::STR_UI_FONT, SettingAction::UiFont));
+      settings.push_back(SettingInfo::Action(StrId::STR_CJK_FALLBACK_FONT, SettingAction::CjkFallbackFont));
+    }
   }
   if (dictionaryPage) {
     std::sort(settings.begin(), settings.end(),
@@ -518,6 +521,35 @@ void SettingsActivity::toggleSelectedSetting() {
           if (strcmp(name, SETTINGS.uiFontFamilyName) != 0) {
             snprintf(SETTINGS.uiFontFamilyName, sizeof(SETTINGS.uiFontFamilyName), "%s", name);
             SETTINGS.saveToFile();
+          }
+          rebuildSettings();
+          requestUpdate();
+        });
+        requestUpdate();
+        return;
+      }
+      case SettingAction::CjkFallbackFont: {
+        // names[i] is the family behind option i; "" is Auto.
+        std::vector<std::string> options;
+        std::vector<std::string> names;
+        options.emplace_back(tr(STR_AUTO_VALUE));
+        names.emplace_back();
+        int current = 0;
+        for (const auto& fam : sdFontSystem.registry().getFamilies()) {
+          if (!SdCardFontSystem::looksCjk(fam)) continue;
+          if (fam.name == SETTINGS.cjkFallbackFamilyName) current = static_cast<int>(options.size());
+          options.push_back(fam.name);
+          names.push_back(fam.name);
+        }
+        optionPopup.show(StrId::STR_CJK_FALLBACK_FONT, std::move(options), current, [this, names](const int idx) {
+          if (idx < 0 || idx >= static_cast<int>(names.size())) return;
+          if (names[idx] == SETTINGS.cjkFallbackFamilyName) return;
+          snprintf(SETTINGS.cjkFallbackFamilyName, sizeof(SETTINGS.cjkFallbackFamilyName), "%s", names[idx].c_str());
+          SETTINGS.saveToFile();
+          {
+            // Reload the companion now, so the menus behind this screen use the new face.
+            RenderLock lock;
+            sdFontSystem.reloadCjkFallback(renderer);
           }
           rebuildSettings();
           requestUpdate();

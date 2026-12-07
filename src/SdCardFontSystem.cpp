@@ -154,6 +154,21 @@ void SdCardFontSystem::ensureLoaded(GfxRenderer& renderer) {
   }
 }
 
+bool SdCardFontSystem::looksCjk(const SdCardFontFamilyInfo& family) {
+  if (isBuiltinCjkExtension(family.name)) return true;
+  if (family.vector || family.files.empty()) return false;
+  const auto smallest = std::min_element(
+      family.files.begin(), family.files.end(),
+      [](const SdCardFontFileInfo& a, const SdCardFontFileInfo& b) { return a.pointSize < b.pointSize; });
+  char path[SdCardFontFamilyInfo::PATH_BUFFER_SIZE];
+  if (!family.filePath(*smallest, path, sizeof(path))) return false;
+  HalFile f = Storage.open(path);
+  if (!f) return false;
+  const size_t len = f.size();
+  f.close();
+  return len >= 1024 * 1024;
+}
+
 bool SdCardFontSystem::supportsUiFont(const SdCardFontFamilyInfo& family) {
   if (family.vector) return false;
   return std::all_of(std::begin(kUiFontSizes), std::end(kUiFontSizes),
@@ -989,7 +1004,9 @@ void SdCardFontSystem::ensureCjkFallback(GfxRenderer& renderer, const uint8_t po
   // Noto face with the extension cut for the book's script in its own style, then that script
   // in the other style, then any other CJK cut (a JP font still carries every common hanzi, in
   // Japanese glyph forms), then anything else on the card.
-  const bool preferSans = notoRowStem(selected.c_str()) == "notosans";
+  // Auto pairs a book with the reading font's own style. Menus and lists (asked for by the UI
+  // alone) are drawn in a sans UI font, so they take the sans cut.
+  const bool preferSans = cjkScript_ == CjkScript::None || notoRowStem(selected.c_str()) == "notosans";
   const CjkScript wantScript = activeCjkScript();
   auto extensionRank = [preferSans, wantScript](const std::string& name) {
     const bool styleMatch = (normalizedFamilyKey(name).rfind("notosans", 0) == 0) == preferSans;
@@ -997,16 +1014,26 @@ void SdCardFontSystem::ensureCjkFallback(GfxRenderer& renderer, const uint8_t po
     return (scriptMatch ? 0 : 2) + (styleMatch ? 0 : 1);
   };
   std::vector<const SdCardFontFamilyInfo*> candidates;
+  // The family the user picked as Chinese Fallback Font goes first. If it does not load or lacks
+  // CJK or Latin, the loop below moves on to the Auto order.
+  const SdCardFontFamilyInfo* chosen = nullptr;
+  if (SETTINGS.cjkFallbackFamilyName[0] != '\0') {
+    for (const auto& fam : registry_.getFamilies()) {
+      if (fam.name != selected && fam.name == SETTINGS.cjkFallbackFamilyName) chosen = &fam;
+    }
+  }
+  if (chosen) candidates.push_back(chosen);
   for (const auto& fam : registry_.getFamilies()) {
-    if (fam.name == selected) continue;
+    if (fam.name == selected || &fam == chosen) continue;
     if (isBuiltinCjkExtension(fam.name)) candidates.push_back(&fam);
   }
   std::sort(candidates.begin(), candidates.end(),
-            [&extensionRank](const SdCardFontFamilyInfo* a, const SdCardFontFamilyInfo* b) {
+            [&extensionRank, chosen](const SdCardFontFamilyInfo* a, const SdCardFontFamilyInfo* b) {
+              if (a == chosen || b == chosen) return a == chosen && b != chosen;
               return extensionRank(a->name) < extensionRank(b->name);
             });
   for (const auto& fam : registry_.getFamilies()) {
-    if (fam.name == selected || isBuiltinCjkExtension(fam.name)) continue;
+    if (fam.name == selected || &fam == chosen || isBuiltinCjkExtension(fam.name)) continue;
     candidates.push_back(&fam);
   }
 
@@ -1106,6 +1133,15 @@ CjkScript SdCardFontSystem::activeCjkScript() const {
     default:
       return CjkScript::None;
   }
+}
+
+void SdCardFontSystem::reloadCjkFallback(GfxRenderer& renderer) {
+  if (!fallbackManager_.currentFamilyName().empty()) {
+    fallbackManager_.unloadAll(renderer);
+    setupUiFallbacks(renderer);  // unloadAll() cleared the selected family's UI registrations too
+  }
+  ensureCjkFallback(renderer, SETTINGS.fontPointSize);
+  updateGlobalFallback(renderer);
 }
 
 void SdCardFontSystem::setCjkFallbackNeeded(GfxRenderer& renderer, const CjkScript script) {

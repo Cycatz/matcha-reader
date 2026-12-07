@@ -51,6 +51,20 @@ const StrId menuNames[FULL_MENU_ITEMS] = {
     StrId::STR_CLOCK,
 };
 
+// Rows with more than two choices open a list, so their hint reads "Select" rather than "Toggle".
+constexpr bool opensList[FULL_MENU_ITEMS] = {
+    false,  // chapter page count
+    false,  // stable page numbers
+    false,  // book progress percentage
+    true,   // progress bar
+    true,   // progress bar thickness
+    true,   // title
+    true,   // time left
+    false,  // battery
+    true,   // XTC status bar
+    false,  // clock
+};
+
 // Choices are listed in CrossInk's order; the stored values keep their own numbering.
 constexpr int TIME_LEFT_ITEMS = 3;
 const StrId timeLeftNames[TIME_LEFT_ITEMS] = {StrId::STR_HIDE, StrId::STR_CHAPTER, StrId::STR_BOOK};
@@ -312,13 +326,10 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
 
   renderUi();
 
-  // Rows with more than two choices open a list, so they "Select" rather than "Toggle".
   const int selectedItem = itemAt(nav.selected);
-  const bool opensList = selectedItem == ITEM_PROGRESS_BAR || selectedItem == ITEM_PROGRESS_BAR_THICKNESS ||
-                         selectedItem == ITEM_TITLE || selectedItem == ITEM_TIME_LEFT ||
-                         selectedItem == ITEM_XTC_STATUS_BAR;
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), opensList ? tr(STR_SELECT) : tr(STR_TOGGLE), tr(STR_DIR_UP),
-                                            tr(STR_DIR_DOWN));
+  const bool selectOpensList = selectedItem >= 0 && selectedItem < FULL_MENU_ITEMS && opensList[selectedItem];
+  const auto labels = mappedInput.mapLabels(tr(STR_BACK), selectOpensList ? tr(STR_SELECT) : tr(STR_TOGGLE),
+                                            tr(STR_DIR_UP), tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   std::string title;

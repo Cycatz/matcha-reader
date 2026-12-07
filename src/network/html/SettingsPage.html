@@ -607,8 +607,8 @@
 
   // --- Ask AI ---
   // One server (base URL), any number of request headers, and the device's own actions. Header
-  // values are write-only like passwords: the page never sees them; a blank value with a name
-  // already saved keeps the stored one ("(unchanged)").
+  // values are write-only like passwords: the page never sees them. A saved row remembers its
+  // index as keep_from, so a blank value ("(unchanged)") keeps the stored one even after a rename.
   let aiSettings = {base_url: '', headers: [], actions: [], groups: []};
 
   function aiHeaderRow(h, i) {
@@ -677,6 +677,7 @@
       const resp = await fetch('/api/ai');
       if (!resp.ok) throw new Error('Failed to load');
       aiSettings = await resp.json();
+      aiSettings.headers.forEach(function(h, i) { h.keep_from = i; });
       renderAiSection();
     } catch (e) {
       console.error('AI load error:', e);
@@ -689,7 +690,11 @@
       base_url: aiSettings.base_url,
       headers: aiSettings.headers.filter(function(h) { return h.name; }).map(function(h) {
         const out = {name: h.name};
-        if (h.value !== undefined) out.value = h.value;
+        if (h.value !== undefined) {
+          out.value = h.value;
+        } else if (h.keep_from !== undefined) {
+          out.keep_from = h.keep_from;
+        }
         return out;
       }),
       actions: aiSettings.actions.filter(function(a) { return a.name; }).map(function(a) {

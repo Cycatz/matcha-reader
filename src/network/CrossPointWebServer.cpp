@@ -2045,7 +2045,7 @@ void CrossPointWebServer::handleDeleteOpdsServer() {
 
 // ---- Ask AI settings API ----
 // Header values are write-only, as OPDS passwords: GET reports only whether one is set, and a POST
-// header without "value" keeps the stored one (HttpHeaderList::fromWebJson).
+// header without "value" keeps the stored one it names by keep_from (HttpHeaderList::fromWebJson).
 void CrossPointWebServer::handleGetAiSettings() const {
   AI_SETTINGS.loadFromFile();
   JsonDocument doc;
@@ -2072,9 +2072,16 @@ void CrossPointWebServer::handlePostAiSettings() {
     return;
   }
   AI_SETTINGS.loadFromFile();
+  bool baseChanged = false;
   if (doc["base_url"].is<const char*>()) {
     std::string url = doc["base_url"] | "";
     while (!url.empty() && url.back() == '/') url.pop_back();
+    // The device joins paths onto it and sends the headers to its origin, so it needs a scheme.
+    if (!url.empty() && strncasecmp(url.c_str(), "http://", 7) != 0 && strncasecmp(url.c_str(), "https://", 8) != 0) {
+      server->send(400, "text/plain", "Server URL must start with http:// or https://");
+      return;
+    }
+    baseChanged = url != AI_SETTINGS.baseUrl;
     AI_SETTINGS.baseUrl = std::move(url);
   }
   if (doc["headers"].is<JsonArrayConst>()) {
@@ -2090,6 +2097,8 @@ void CrossPointWebServer::handlePostAiSettings() {
     server->send(500, "text/plain", "Could not save");
     return;
   }
+  // The cached menu belongs to the old server; the next Ask AI fetches the new server's.
+  if (baseChanged) Storage.remove(ai::ACTIONS_CACHE_PATH);
   server->send(200, "text/plain", "OK");
 }
 

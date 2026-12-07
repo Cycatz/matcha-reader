@@ -475,11 +475,15 @@ curl -X POST -H "Content-Type: application/json" \
   http://crosspoint.local/api/ai
 ```
 
-- `headers` is the whole list, at most 8. An entry without `value` keeps the saved value of the
-  header with the same name; an entry with an empty name is dropped.
+- `headers` is the whole list, at most 8; extra entries are dropped. An entry without `value`
+  but with `keep_from` (the header's index in the `GET` list) keeps that header's saved value,
+  even when the name changed. An entry with neither has an empty value. An entry with an empty
+  name is dropped.
 - `actions` is the whole list, at most 12: `name`, `prompt`, and `context` (group names;
   missing means `["selection", "page"]`).
-- A trailing `/` on `base_url` is removed.
+- A trailing `/` on `base_url` is removed. A `base_url` that does not start with `http://` or
+  `https://` is refused with `400` and nothing is saved. Changing `base_url` deletes the cached
+  server actions, so the next Ask AI fetches the new server's list.
 
 ## Wi-Fi Credential API
 

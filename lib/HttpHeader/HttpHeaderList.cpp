@@ -44,13 +44,9 @@ void HttpHeaderList::fromWebJson(JsonArrayConst in, const HttpHeaderList& previo
     if (header.name.empty()) continue;
     if (obj["value"].is<const char*>()) {
       header.value = obj["value"] | "";
-    } else {
-      for (const auto& old : previous.items) {
-        if (old.name == header.name) {
-          header.value = old.value;
-          break;
-        }
-      }
+    } else if (obj["keep_from"].is<int>()) {
+      const int from = obj["keep_from"].as<int>();
+      if (from >= 0 && static_cast<size_t>(from) < previous.items.size()) header.value = previous.items[from].value;
     }
     items.push_back(std::move(header));
   }

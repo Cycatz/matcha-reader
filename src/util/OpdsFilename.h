@@ -20,6 +20,8 @@ std::string opdsBookFilename(const std::string& author, const std::string& title
 
 // Longest download folder kept: CrossPointSettings::opdsDownloadFolder is char[64].
 inline constexpr size_t OPDS_FOLDER_MAX_LEN = 63;
+// Longest folder name the keyboard takes: room for the leading '/' normalizing adds.
+inline constexpr size_t OPDS_FOLDER_TYPED_MAX_LEN = OPDS_FOLDER_MAX_LEN - 1;
 
 // Normalizes a user-typed OPDS download folder into `out`: trims spaces, one
 // leading '/', no empty or "." segments, no trailing '/', and each name as

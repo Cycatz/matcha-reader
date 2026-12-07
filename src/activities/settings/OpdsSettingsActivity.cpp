@@ -195,13 +195,14 @@ void OpdsSettingsActivity::handleSelection() {
     };
     startActivityForResult(
         std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_OPDS_DOWNLOAD_FOLDER),
-                                                editServer.downloadFolder, OPDS_FOLDER_MAX_LEN, InputType::Text),
+                                                editServer.downloadFolder, OPDS_FOLDER_TYPED_MAX_LEN, InputType::Text),
         handler);
   } else if (nav.selected == BASE_ITEMS && !isNewServer) {
     // Delete flow is only available for existing servers.
     if (!OPDS_STORE.removeServer(static_cast<size_t>(serverIndex))) {
       LOG_ERR("OPS", "Failed to remove OPDS server at index %d", serverIndex);
       showSaveError = true;
+      saveErrorText = StrId::STR_ERROR_GENERAL_FAILURE;
       requestUpdate();
       return;
     }

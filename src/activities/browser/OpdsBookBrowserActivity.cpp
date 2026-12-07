@@ -551,10 +551,14 @@ void OpdsBookBrowserActivity::onBackButton() {
 // SD destination from the catalog's own download folder (else the global one)
 // + filename format.
 std::string OpdsBookBrowserActivity::downloadDestination(const OpdsEntry& book) const {
-  // Both are already null-terminated; no std::string copy. exists()/mkdir()
-  // take const char*.
-  const char* folder =
-      server.downloadFolder.empty() ? SETTINGS.opdsDownloadFolder : server.downloadFolder.c_str();  // "" => SD root
+  // Normalized again here: the global folder can also be set over /api/settings,
+  // which stores it as sent. A refused folder downloads to SD root.
+  const char* configured = server.downloadFolder.empty() ? SETTINGS.opdsDownloadFolder : server.downloadFolder.c_str();
+  std::string normalized;
+  if (!normalizeOpdsFolder(configured, normalized)) {
+    LOG_ERR("OPDS", "Download folder not allowed: %s, using SD root", configured);
+  }
+  const char* folder = normalized.c_str();  // "" => SD root
   bool haveFolder = folder[0] != '\0';
   if (haveFolder && !Storage.exists(folder) && !Storage.mkdir(folder)) {
     // exists()-guard first: mkdir's return-on-existing is unconfirmed, and every

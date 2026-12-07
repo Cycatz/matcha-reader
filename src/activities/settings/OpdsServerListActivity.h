@@ -50,4 +50,8 @@ class OpdsServerListActivity final : public UiListActivity {
 
   int getItemCount() const;
   void handleSelection();
+  // Draws the "Folder not allowed" popup over the list.
+  void drawFooter() override;
+  // Set when a typed download folder was refused; cleared by the next selection.
+  bool showFolderError = false;
 };

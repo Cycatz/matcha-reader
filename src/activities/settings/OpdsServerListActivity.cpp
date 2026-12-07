@@ -120,8 +120,17 @@ void OpdsServerListActivity::activateIndex(const int index) {
   requestUpdate();
 }
 
+void OpdsServerListActivity::drawFooter() {
+  UiListActivity::drawFooter();
+  if (showFolderError) GUI.drawPopup(renderer, tr(STR_OPDS_FOLDER_NOT_ALLOWED));
+}
+
 void OpdsServerListActivity::handleSelection() {
   const auto serverCount = static_cast<int>(OPDS_STORE.getCount());
+  if (showFolderError) {
+    showFolderError = false;
+    requestUpdate();
+  }
 
   if (pickerMode) {
     // Picker mode: selecting a server navigates to the OPDS browser
@@ -152,6 +161,8 @@ void OpdsServerListActivity::handleSelection() {
         std::string norm;
         if (!normalizeOpdsFolder(kb.text, norm)) {
           LOG_ERR("OPS", "Download folder not allowed: %s", kb.text.c_str());
+          showFolderError = true;
+          requestUpdate();
           return;
         }
         strncpy(SETTINGS.opdsDownloadFolder, norm.c_str(), sizeof(SETTINGS.opdsDownloadFolder) - 1);
@@ -160,10 +171,10 @@ void OpdsServerListActivity::handleSelection() {
         requestUpdate();
       }
     };
-    startActivityForResult(
-        std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_OPDS_DOWNLOAD_FOLDER),
-                                                std::string(SETTINGS.opdsDownloadFolder), 63, InputType::Text),
-        folderHandler);
+    startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_OPDS_DOWNLOAD_FOLDER),
+                                                                   std::string(SETTINGS.opdsDownloadFolder),
+                                                                   OPDS_FOLDER_TYPED_MAX_LEN, InputType::Text),
+                           folderHandler);
     return;
   }
 
